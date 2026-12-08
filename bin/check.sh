@@ -2102,6 +2102,39 @@ _check_pin_model_hook() {
     echo "Pin model hook check failed: malformed JSON was modified" >&2
     exit 1
   fi
+
+  : >"$_cpm_file"
+  _cpm_status=0
+  HOME="$_cpm_dir" "$_cpm_hook" >/dev/null 2>&1 || _cpm_status=$?
+  if [ "$_cpm_status" -ne 0 ] || [ -s "$_cpm_file" ]; then
+    echo "Pin model hook check failed: an empty settings.json was not left alone (exit $_cpm_status)" >&2
+    exit 1
+  fi
+
+  jq '.model = "fable"' "$_cpm_dir/settings.good" >"$_cpm_file"
+  mkdir "$_cpm_dir/stub-bin"
+  printf '#!/bin/sh\nexit 2\n' >"$_cpm_dir/stub-bin/jq"
+  chmod +x "$_cpm_dir/stub-bin/jq"
+  _cpm_status=0
+  HOME="$_cpm_dir" PATH="$_cpm_dir/stub-bin:$PATH" "$_cpm_hook" >/dev/null 2>&1 || _cpm_status=$?
+  if [ "$_cpm_status" -ne 1 ]; then
+    echo "Pin model hook check failed: exit $_cpm_status when jq exits 2, expected 1" >&2
+    exit 1
+  fi
+
+  # This shell is the live holder.
+  printf '%s\n' "$$" >"$_cpm_dir/.claude/pin-model.lock"
+  _cpm_status=0
+  HOME="$_cpm_dir" "$_cpm_hook" >/dev/null 2>&1 || _cpm_status=$?
+  if [ "$_cpm_status" -ne 0 ] || ! jq -e '.model == "fable"' "$_cpm_file" >/dev/null; then
+    echo "Pin model hook check failed: the hook did not leave the file to the lock holder (exit $_cpm_status)" >&2
+    exit 1
+  fi
+  if [ ! -e "$_cpm_dir/.claude/pin-model.lock" ]; then
+    echo "Pin model hook check failed: the hook removed another run's lock" >&2
+    exit 1
+  fi
+  rm -f "$_cpm_dir/.claude/pin-model.lock"
   cp "$_cpm_dir/settings.good" "$_cpm_file"
 }
 

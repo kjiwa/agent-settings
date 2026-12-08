@@ -139,7 +139,7 @@ _cc_scenario_model_pick_not_saved() {
   for _ccm_mode in pick edit; do
     _harness_run_timeout 60 python3 "$REPO_DIR/bin/harness/model_pick.py" "$_ccm_mode" \
       "$CLAUDE_BIN" "$FAKE_HOME" "http://127.0.0.1:$MOCK_PORT" "$FAKE_KEY" \
-      "$REPO_DIR/dot-claude/settings.json" || {
+      "$REPO_DIR/dot-claude/settings.json" "$CAPTURE_FILE" || {
       echo "model_pick.py $_ccm_mode failed: a saved model pick was not put back" >&2
       exit 1
     }
