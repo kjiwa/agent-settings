@@ -1,0 +1,54 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  privacy:
+    uses: kjiwa/.github/.github/workflows/privacy.yml@main
+  check:
+    # A PR merge repeats the run its pull request already passed.
+    if: github.event_name != 'push' || github.event.head_commit.committer.email != 'noreply@github.com'
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: npm
+      # Ubuntu 24.04 blocks the user namespaces bubblewrap needs, and
+      # sandbox.failIfUnavailable refuses to start without it.
+      - run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: pip install -r requirements.txt
+      - run: npm ci
+      # Without this, node_modules/.bin/cline is missing after npm ci.
+      - run: npm rebuild
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: ./install.sh
+      - name: Committed build/ matches core and overlays
+        run: git diff --exit-code -- build
+      - run: bin/check.sh
+        env:
+          CLAUDE_BIN: ${{ github.workspace }}/node_modules/.bin/claude
+          CLINE_BIN: ${{ github.workspace }}/node_modules/.bin/cline

@@ -1,0 +1,11 @@
+build/CLAUDE.md .claude/CLAUDE.md
+dot-claude/agents .claude/agents
+dot-claude/hooks .claude/hooks
+dot-claude/commands .claude/commands
+skills .claude/skills
+skills .cline/skills
+skills .agents/skills
+skills .gemini/antigravity/skills
+build/AGENTS.md .agents/AGENTS.md
+build/GEMINI.md .gemini/GEMINI.md
+dot-cline/global-settings.json .cline/data/settings/global-settings.json

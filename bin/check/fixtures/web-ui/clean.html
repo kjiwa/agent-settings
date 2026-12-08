@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clean fixture</title>
+<link rel="stylesheet" href="clean.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+<h1>Clean fixture</h1>
+<p class="truncate">A single-line value long enough to truncate with an ellipsis inside its field on a phone</p>
+<div class="card">
+<label for="q">Search</label>
+<input id="q" type="text">
+<button class="go" type="button">Go</button>
+</div>
+<div class="scroll" role="region" aria-label="Results" tabindex="0">
+<table>
+<thead>
+<tr><th scope="col">Name</th><th scope="col">Description</th><th scope="col">Owner</th><th scope="col">Updated</th></tr>
+</thead>
+<tbody>
+<tr><td>alpha</td><td>A long description that keeps the table wider than a phone</td><td>team-one</td><td>2026-01-01</td></tr>
+<tr><td>beta</td><td>Another long description that keeps the table wide</td><td>team-two</td><td>2026-02-01</td></tr>
+</tbody>
+</table>
+</div>
+<pre class="scroll" role="region" aria-label="Command" tabindex="0">npm ci --prefix /a/long/path/that/scrolls/sideways/on/a/phone</pre>
+</main>
+</body>
+</html>

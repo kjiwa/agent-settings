@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "cleanupPeriodDays": 3650,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
+  "env": {
+    "CLAUDE_CODE_SHELL": "/bin/bash",
+    "UV_CACHE_DIR": "/tmp/claude/uv-cache",
+    "npm_config_cache": "/tmp/claude/npm-cache",
+    "ANTHROPIC_MODEL": "opusplan"
+  },
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/credentials)",
+      "Read(~/.aws/sso/cache/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.cache/huggingface/token)",
+      "Read(~/.terraform.d/credentials.tfrc.json)",
+      "Read(~/.gnupg/**)"
+    ],
+    "ask": [
+      "Bash(*pipeline-deploy.sh*prod*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh release create *)",
+      "Bash(*release.sh*)"
+    ],
+    "defaultMode": "plan"
+  },
+  "model": "opusplan",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/check-links.sh\""
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/check-funes.sh\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/check-sync.sh\""
+          },
+          {
+            "type": "command",
+            "command": "nohup \"$HOME/.claude/hooks/sync-plans.sh\" </dev/null >>\"$HOME/.claude/plans-sync.log\" 2>&1 &"
+          },
+          {
+            "type": "command",
+            "command": "nohup \"$HOME/.claude/hooks/sync-settings.sh\" </dev/null >>\"$HOME/.claude/settings-sync.log\" 2>&1 &"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/guard-github.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/check-plan.sh\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "nohup \"$HOME/.claude/hooks/log-quota.sh\" >/dev/null 2>&1 </dev/null &"
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "nohup \"$HOME/.claude/hooks/log-quota.sh\" >/dev/null 2>&1 </dev/null &"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "nohup \"$HOME/.claude/hooks/session-end.sh\" </dev/null >>\"$HOME/.claude/plans-sync.log\" 2>&1 &"
+          },
+          {
+            "type": "command",
+            "command": "nohup \"$HOME/.claude/hooks/log-quota.sh\" >/dev/null 2>&1 </dev/null &"
+          }
+        ]
+      }
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "network": {
+      "allowLocalBinding": true
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/.claude/plans"
+      ],
+      "denyWrite": [
+        "~/.claude/plans/.git",
+        "~/.claude/plans/memory"
+      ]
+    },
+    "credentials": {
+      "files": [
+        {
+          "path": "~/.ssh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.aws/credentials",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.aws/sso/cache",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/gcloud",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.azure",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.kube",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.docker/config.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.netrc",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.npmrc",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/gh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.cache/huggingface/token",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.terraform.d/credentials.tfrc.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.gnupg",
+          "mode": "deny"
+        }
+      ]
+    },
+    "excludedCommands": [
+      "gh *",
+      "git push *",
+      "git fetch *",
+      "git pull *",
+      "terraform *",
+      "aws *"
+    ]
+  },
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    },
+    "claude-sonnet-5-5": {
+      "effortLevel": "high",
+      "maxEffortLevel": "medium"
+    }
+  },
+  "showClearContextOnPlanAccept": true,
+  "autoCompactEnabled": true,
+  "autoContinueAtUsageLimit": true,
+  "remoteControlAtStartup": false,
+  "agentPushNotifEnabled": true
+}

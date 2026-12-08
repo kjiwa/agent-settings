@@ -1,0 +1,5 @@
+target-version = "py314"
+line-length = 150
+
+[lint]
+extend-select = ["C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]

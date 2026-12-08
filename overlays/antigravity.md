@@ -1,0 +1,5 @@
+# Antigravity specifics
+
+## Plans
+- Implementation plan artifacts (`<Artifact Directory>/<plan_name>.md`, excluding `task.md` and `walkthrough.md`) are plan files under the working agreement; place the `pentimento` frontmatter, H1 title, and `## Progress` before `/plan`'s template sections.
+- For any non-trivial change to code, config, or external state (anything beyond a pure question, read-only lookup, or trivial single-line edit), always produce an implementation plan artifact (`<Artifact Directory>/<descriptive-slug>.md`, with `ArtifactMetadata` `UserFacing: true` and `RequestFeedback: true` so the `.metadata.json` sidecar is written for `pentimento` and approval is requested) and await approval before implementing, even when `/plan` was not invoked. Avoid generic `implementation_plan.md` when a descriptive slug fits. If `write_file` is blocked while plan mode is active, hand off a plan-artifact-only step via `exit_plan_mode` that writes only the artifact and stops for approval without touching workspace files.
