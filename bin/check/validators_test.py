@@ -126,6 +126,29 @@ class ReadmeTests(unittest.TestCase):
             failures = readme.validate_readme(tmp, readme_path)
             self.assertEqual(failures, ["README names a path that does not exist: docs/UNTRACKED.md"])
 
+    def test_missing_script_in_diagram_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
+            os.makedirs(os.path.join(tmp, "bin"))
+            with open(os.path.join(tmp, "bin", "a.sh"), "w", encoding="utf-8") as f:
+                f.write("x\n")
+            subprocess.run(["git", "-C", tmp, "add", "bin/a.sh"], check=True)
+            readme_path = os.path.join(tmp, "README.md")
+            with open(readme_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "`bin/`\n\n```mermaid\nflowchart LR\n"
+                    '  a["a.sh<br/>bin/a.sh"] -->|"gone.sh"| b["~/.x/own.sh bin/no.py"]\n```\n'
+                    "- item\n\n  ```mermaid\n  ./bin/a.sh $DIR/x.sh <dir>/y.sh deep.py\n  ```\n"
+                )
+            self.assertEqual(
+                readme.validate_readme(tmp, readme_path),
+                [
+                    "README diagram names a script that does not exist: bin/no.py",
+                    "README diagram names a script that does not exist: deep.py",
+                    "README diagram names a script that does not exist: gone.sh",
+                ],
+            )
+
 
 class AssertPromptTests(unittest.TestCase):
     def test_malformed_capture_line_exits_cleanly(self):
