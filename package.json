@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.333",
+    "@anthropic-ai/claude-code": "2.1.337",
     "@axe-core/playwright": "4.14.1",
     "cline": "3.0.76",
     "playwright": "1.65.2"
