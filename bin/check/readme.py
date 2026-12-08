@@ -10,6 +10,10 @@ other tracked file shares it, or (for skills) its skill directory name. Brace
 groups such as `build/{CLAUDE,AGENTS}.md` expand before matching. A token is
 only checked for existence when its first segment is a tracked top-level name,
 and glob tokens are skipped, so a typo in the first segment is not caught.
+
+A `.sh` or `.py` name inside a mermaid block must be a tracked path or the
+basename of one. Names starting with `~`, `$` or `/` are not repo paths and
+are not checked.
 """
 import collections
 import os
@@ -36,6 +40,13 @@ def _tokens(text):
     return found
 
 
+def _diagram_scripts(text):
+    fence = r"^[ \t]*```mermaid\n(.*?)^[ \t]*```"
+    blocks = re.findall(fence, text, re.MULTILINE | re.DOTALL)
+    names = (n for b in blocks for n in re.findall(r"[~$\w./-]+\.(?:sh|py)\b", b))
+    return {n.removeprefix("./") for n in names if not n.startswith(("~", "$", "/"))}
+
+
 def _ancestors(path):
     parts = path.split("/")
     return ["/".join(parts[:i]) for i in range(1, len(parts))]
@@ -55,7 +66,8 @@ def _covered(path, tokens, basenames):
 
 def validate_readme(repo, readme_path):
     with open(readme_path, encoding="utf-8") as f:
-        tokens = _tokens(f.read())
+        text = f.read()
+    tokens = _tokens(text)
     tracked = subprocess.check_output(
         ["git", "-C", repo, "ls-files", "-z"], text=True, encoding="utf-8"
     ).split("\0")
@@ -72,6 +84,9 @@ def validate_readme(repo, readme_path):
             continue
         if token not in tracked_paths:
             failures.append(f"README names a path that does not exist: {token}")
+    for name in sorted(_diagram_scripts(text)):
+        if name not in tracked_set and name not in basenames:
+            failures.append(f"README diagram names a script that does not exist: {name}")
     for path in tracked:
         if os.path.basename(path) not in EXEMPT and not _covered(path, tokens, basenames):
             failures.append(f"README does not mention tracked file: {path}")

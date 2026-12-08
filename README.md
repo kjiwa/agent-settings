@@ -18,6 +18,28 @@ forking. It comes with no support promise.
 The installed hooks then pull this checkout's `origin/main` and run its `install.sh` at session
 start, so whoever can push to `origin` runs code on your machine. Clone a fork to control that.
 
+## How it fits together
+```mermaid
+flowchart LR
+  subgraph remotes["Git remotes"]
+    origin["this repository<br/>or your fork"]
+    config["config repository<br/>(optional)"]
+    plans["plans repository<br/>(optional, private)"]
+  end
+  subgraph machine["Your machine"]
+    checkout["checkout"]
+    homes["~/.claude  ~/.cline<br/>~/.agents  ~/.gemini"]
+    table["config table"]
+    plandir["~/.claude/plans"]
+  end
+  origin -->|"sync-settings.sh<br/>fast-forwards, installs"| checkout
+  checkout -->|"install.sh<br/>links, merges settings"| homes
+  config -->|"install.sh clones,<br/>sync-settings.sh updates"| table
+  table -.->|"names the remote"| plandir
+  plans <-->|"sync-plans.sh<br/>plans and memory"| plandir
+```
+The sync scripts run from the installed hooks; `docs/USAGE.md` covers when each runs and skips.
+
 ## What's here
 Grouped by the five subsystems of a coding-agent harness: everything outside the model
 weights that decides how much of its capability is realized.
