@@ -2043,6 +2043,68 @@ _check_quota_hook() {
   }
 }
 
+_check_pin_model_hook() {
+  _cpm_dir="$1"
+  _run_install "$_cpm_dir" "Pin model hook setup"
+  _cpm_file="$_cpm_dir/.claude/settings.json"
+  _cpm_repo="$REPO_DIR/dot-claude/settings.json"
+  _cpm_hook="$_cpm_dir/.claude/hooks/pin-model.sh"
+
+  jq '.model = "fable" | .enabledPlugins = {"machine@local": true}' "$_cpm_file" >"$_cpm_file.tmp"
+  mv "$_cpm_file.tmp" "$_cpm_file"
+  chmod 600 "$_cpm_file"
+  _cpm_status=0
+  _cpm_out=$(HOME="$_cpm_dir" "$_cpm_hook" 2>"$_cpm_dir/stderr") || _cpm_status=$?
+  if [ "$_cpm_status" -ne 0 ]; then
+    echo "Pin model hook check failed: exit $_cpm_status on drift, expected 0" >&2
+    cat "$_cpm_dir/stderr" >&2
+    exit 1
+  fi
+  if [ -n "$_cpm_out" ]; then
+    echo "Pin model hook check failed: the hook wrote to stdout" >&2
+    exit 1
+  fi
+  if ! jq -e --slurpfile repo "$_cpm_repo" '.model == $repo[0].model' "$_cpm_file" >/dev/null; then
+    echo "Pin model hook check failed: a drifted model was not restored" >&2
+    exit 1
+  fi
+  if ! jq -e '.enabledPlugins["machine@local"] == true' "$_cpm_file" >/dev/null; then
+    echo "Pin model hook check failed: a machine-only key was dropped" >&2
+    exit 1
+  fi
+  if [ -z "$(find "$_cpm_file" -perm 600)" ]; then
+    echo "Pin model hook check failed: a 0600 settings.json did not stay 0600" >&2
+    exit 1
+  fi
+
+  _cpm_inode=$(ls -i "$_cpm_file")
+  _cpm_status=0
+  HOME="$_cpm_dir" "$_cpm_hook" >/dev/null 2>&1 || _cpm_status=$?
+  if [ "$_cpm_status" -ne 0 ] || [ "$(ls -i "$_cpm_file")" != "$_cpm_inode" ]; then
+    echo "Pin model hook check failed: a file with no drift was rewritten or the hook failed (exit $_cpm_status)" >&2
+    exit 1
+  fi
+
+  cp "$_cpm_file" "$_cpm_dir/settings.good"
+  printf 'not json {' >"$_cpm_file"
+  _cpm_before=$(cksum <"$_cpm_file")
+  _cpm_status=0
+  HOME="$_cpm_dir" "$_cpm_hook" >/dev/null 2>"$_cpm_dir/stderr" || _cpm_status=$?
+  if [ "$_cpm_status" -ne 1 ]; then
+    echo "Pin model hook check failed: exit $_cpm_status on malformed JSON, expected 1" >&2
+    exit 1
+  fi
+  if [ ! -s "$_cpm_dir/stderr" ]; then
+    echo "Pin model hook check failed: no message on stderr for malformed JSON" >&2
+    exit 1
+  fi
+  if [ "$(cksum <"$_cpm_file")" != "$_cpm_before" ]; then
+    echo "Pin model hook check failed: malformed JSON was modified" >&2
+    exit 1
+  fi
+  cp "$_cpm_dir/settings.good" "$_cpm_file"
+}
+
 _check_install_hermetic() {
   _cih_root=$(_check_mktemp_dir "agent-settings-test")
   trap '_check_cleanup_dir "$_cih_root"' EXIT
@@ -2051,7 +2113,7 @@ _check_install_hermetic() {
   # Every suite reads the config table under its own HOME, never the user's.
   unset XDG_CONFIG_HOME AGENT_PLANS_REMOTE AGENT_SETTINGS_CONFIG_REMOTE
 
-  for _cih_suite in table-rows config-get basics settings preflight mcp hooks antigravity-stop sync-plans sync-settings links plan quota funes plans-sync guard; do
+  for _cih_suite in table-rows config-get basics settings preflight mcp hooks antigravity-stop sync-plans sync-settings links plan quota pin-model funes plans-sync guard; do
     mkdir -p "$_cih_root/$_cih_suite"
   done
 
@@ -2070,6 +2132,7 @@ _check_install_hermetic() {
   _check_links_hook "$_cih_root/links"
   _check_plan_hook "$_cih_root/plan"
   _check_quota_hook "$_cih_root/quota"
+  _check_pin_model_hook "$_cih_root/pin-model"
   _check_funes_hook "$_cih_root/funes"
   _check_plans_sync_hook "$_cih_root/plans-sync"
   _check_guard_github_hook "$_cih_root/guard"

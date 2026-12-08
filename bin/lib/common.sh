@@ -1,8 +1,8 @@
 #!/bin/sh
 # Shared POSIX helpers for table iteration, the config table, link path resolution, symlink
-# verification, build-artifact comparison, unattended git, lock files, sync hook logging, and
-# SessionStart warnings. Sourced by install.sh, bin/check.sh, and
-# dot-claude/hooks/{check-funes,check-links,check-sync,guard-github,sync-plans,sync-settings}.sh.
+# verification, build-artifact comparison, unattended git, lock files, sync hook logging,
+# SessionStart warnings, and JSON file merging. Sourced by install.sh, bin/check.sh, and
+# dot-claude/hooks/{check-funes,check-links,check-sync,guard-github,pin-model,sync-plans,sync-settings}.sh.
 
 # Prints the SSH command git would use in directory $1, with prompting disabled and
 # timeouts that end a stalled connection.
@@ -186,4 +186,33 @@ _as_session_start_warning() {
     printf '{"systemMessage": "%s", "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "%s"}}\n' \
       "$_assw_system" "$_assw_context"
   fi
+}
+
+_as_validate_json_object() {
+  _avjo_file="$1"
+  _avjo_label="$2"
+  if [ ! -r "$_avjo_file" ]; then
+    echo "cannot merge $_avjo_label: $_avjo_file is not readable; fix permissions and re-run" >&2
+    exit 1
+  fi
+  if ! jq -e 'type == "object"' "$_avjo_file" >/dev/null 2>&1; then
+    echo "cannot merge $_avjo_label: $_avjo_file is not a JSON object; fix or move it and re-run" >&2
+    exit 1
+  fi
+}
+
+_as_merge_json() {
+  _amj_file="$1"
+  _amj_label="$2"
+  shift 2
+  _amj_tmp="$_amj_file.tmp.$$"
+  if [ -s "$_amj_file" ]; then
+    _as_validate_json_object "$_amj_file" "$_amj_label"
+    cp -p "$_amj_file" "$_amj_tmp"
+    chmod u+w "$_amj_tmp"
+    jq "$@" "$_amj_file" >"$_amj_tmp"
+  else
+    jq -n "$@" >"$_amj_tmp"
+  fi
+  mv -f "$_amj_tmp" "$_amj_file"
 }
