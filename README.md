@@ -68,8 +68,10 @@ weights that decides how much of its capability is realized.
 - `dot-claude/settings.json` — model, permission mode, sandbox config, and hook wiring.
 - `dot-claude/hooks/` — the hook scripts, listed below (`guard-github.sh`), under State
   (`check-plan.sh`), and under Feedback (`check-links.sh`, `check-funes.sh`,
-  `check-sync.sh`, `log-quota.sh`), plus `session-end.sh` (backfill, then sync, on `SessionEnd`). Each
-  hook runs any Python, awk or jq program from a `.py`, `.awk` or `.jq` file beside it.
+  `check-sync.sh`, `log-quota.sh`), plus `session-end.sh` (backfill, then sync, on `SessionEnd`)
+  and `pin-model.sh` (puts the saved `model` back after a model pick, on `PostModelSwitch` and
+  `ConfigChange`). Each hook runs any Python, awk or jq program from a `.py`, `.awk` or `.jq`
+  file beside it.
 - `dot-claude/hooks/guard-github.sh` — `PreToolUse` hook on Bash for people who manage GitHub
   repository settings in one repository (`github-settings-repo`, under Configuration). It denies
   `gh` writes to settings and access grants from any other project, so that session checks there

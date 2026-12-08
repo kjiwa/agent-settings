@@ -22,7 +22,10 @@ task phase.
 
 Claude Code settings (`dot-claude/settings.json`) pin new sessions to `opusplan` through
 `env.ANTHROPIC_MODEL`: a `/model` pick lasts only for its session, and `--model` overrides
-per session. They persist per-model defaults via `modelSettings`. Under `opusplan`,
+per session. A pick also saves `model` to `~/.claude/settings.json`, which the VS Code model
+chip reads; `dot-claude/hooks/pin-model.sh` puts the repository's value back on
+`PostModelSwitch` and `ConfigChange`, and the session that picked keeps its model.
+The settings persist per-model defaults via `modelSettings`. Under `opusplan`,
 `claude-sonnet-5-5` sets effort for a session that starts in plan mode, Opus included, and
 the VS Code effort picker saves there too; `claude-opus-5-5` only applies when a session
 switches into plan mode partway through.

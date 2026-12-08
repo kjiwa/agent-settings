@@ -59,35 +59,6 @@ _install_preflight() {
   _install_warn_optional
 }
 
-_install_validate_json_object() {
-  _ivj_file="$1"
-  _ivj_label="$2"
-  if [ ! -r "$_ivj_file" ]; then
-    echo "cannot merge $_ivj_label: $_ivj_file is not readable; fix permissions and re-run" >&2
-    exit 1
-  fi
-  if ! jq -e 'type == "object"' "$_ivj_file" >/dev/null 2>&1; then
-    echo "cannot merge $_ivj_label: $_ivj_file is not a JSON object; fix or move it and re-run" >&2
-    exit 1
-  fi
-}
-
-_install_merge_json() {
-  _imj_file="$1"
-  _imj_label="$2"
-  shift 2
-  _imj_tmp="$_imj_file.tmp.$$"
-  if [ -s "$_imj_file" ]; then
-    _install_validate_json_object "$_imj_file" "$_imj_label"
-    cp -p "$_imj_file" "$_imj_tmp"
-    chmod u+w "$_imj_tmp"
-    jq "$@" "$_imj_file" >"$_imj_tmp"
-  else
-    jq -n "$@" >"$_imj_tmp"
-  fi
-  mv -f "$_imj_tmp" "$_imj_file"
-}
-
 _install_backup_name() {
   _ibn_path="$1"
   _ibn_backup="${_ibn_path}.bak"
@@ -163,7 +134,7 @@ _install_settings() {
     fi
   fi
   # shellcheck disable=SC2016 # $repo is a jq --slurpfile variable, not shell expansion
-  _install_merge_json "$_install_settings_dest" "settings.json" \
+  _as_merge_json "$_install_settings_dest" "settings.json" \
     --slurpfile repo "$_install_settings_src" '(. // {}) * $repo[0]'
   cksum <"$_install_settings_src" >"$HOME/.claude/.agent-settings-settings.cksum"
   echo "merged: $_install_settings_dest <- $_install_settings_src"
@@ -177,14 +148,14 @@ _install_funes_antigravity_mcp() {
     return
   fi
   if [ -s "$_install_agy_file" ]; then
-    _install_validate_json_object "$_install_agy_file" "mcp_config.json"
+    _as_validate_json_object "$_install_agy_file" "mcp_config.json"
     _install_agy_command=$(jq -r '.mcpServers.funes.command // empty' "$_install_agy_file")
     if [ -n "$_install_agy_command" ] && command -v "$_install_agy_command" >/dev/null 2>&1; then
       return
     fi
   fi
   # shellcheck disable=SC2016 # $funes is a jq --arg variable, not shell expansion
-  _install_merge_json "$_install_agy_file" "mcp_config.json" \
+  _as_merge_json "$_install_agy_file" "mcp_config.json" \
     --arg funes "$FUNES_BIN" \
     '.mcpServers.funes = ((.mcpServers.funes // {}) + {command: $funes, args: ["mcp"]})'
   echo "registered: funes Antigravity MCP"
@@ -203,13 +174,13 @@ _install_pentimento_antigravity_hook() {
   _install_agy_hook_entry=$(jq -n --arg cmd "$_install_agy_hook_cmd" --arg stop_cmd "$_install_agy_stop_cmd" --arg matcher "$_install_agy_hook_matcher" \
     '{PostToolUse: [{matcher: $matcher, hooks: [{type: "command", command: $cmd}]}], Stop: [{type: "command", command: $stop_cmd}]}')
   if [ -s "$_install_agy_hook_file" ]; then
-    _install_validate_json_object "$_install_agy_hook_file" "hooks.json"
+    _as_validate_json_object "$_install_agy_hook_file" "hooks.json"
     if jq -e --argjson entry "$_install_agy_hook_entry" '.pentimento == $entry' "$_install_agy_hook_file" >/dev/null 2>&1; then
       return
     fi
   fi
   # shellcheck disable=SC2016 # $entry is a jq --argjson variable, not shell expansion
-  _install_merge_json "$_install_agy_hook_file" "hooks.json" \
+  _as_merge_json "$_install_agy_hook_file" "hooks.json" \
     --argjson entry "$_install_agy_hook_entry" \
     '.pentimento = $entry'
   echo "registered: pentimento Antigravity hook"
