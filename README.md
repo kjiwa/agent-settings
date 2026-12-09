@@ -140,6 +140,7 @@ weights that decides how much of its capability is realized.
   structurally.
 - `.github/workflows/check.yml` — runs `install.sh` and `bin/check.sh` on pull requests, direct
   pushes to main, and monthly, along with the shared `privacy` scan of the tree and history.
+- `.github/workflows/dependabot.yml` — enables auto-merge on Dependabot patch and minor updates.
 - `dot-claude/hooks/check-links.sh` — `SessionStart` hook that warns if the symlinks go bad.
 - `dot-claude/hooks/check-funes.sh` — `SessionStart` hook that relays `funes status` warnings: a
   stale integration, a newer release, an unreachable or unauthorized remote, pending rows holding
