@@ -2,8 +2,7 @@
 
 ## Process
 - Plan first: explore, analyze, and align before writing code. Await explicit approval
-  before implementing, except a named, mechanical, single-file edit the operator asked
-  for: implement that directly.
+  before implementing.
 - Once a plan is approved, see it through: test, verify, commit, push, deploy, in the
   order that fits. Stop only for destructive actions, unverified breaking changes, or
   scope changes.
@@ -26,9 +25,8 @@
   step to tick the parent's `## Progress` with evidence (commit/PR, verification) and
   record non-obvious findings or handoff notes in the parent and affected plans before
   finishing.
-- Context hygiene: the operator clears exploration history between planning and
-  execution. Write the plan to stand alone, and do not stop an approved plan to ask
-  for a clear.
+- Context hygiene: when transitioning from planning to execution, flush exploration
+  history. Do not carry multi-turn exploratory transcripts into implementation.
 - Report the diff and the outcome directly. Do not restate the plan before executing
   it or narrate it back afterward; no completed-work summary tables.
 - Minimize external documentation. Prefer self-documenting code; do not create `.md`
