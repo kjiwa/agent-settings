@@ -77,8 +77,8 @@ is* in a way the next reader cannot get from code, official docs, or a quick exp
 - Match existing comment density. Never add more prose than was removed.
 - Terse, functional, declarative prose. No stacked clauses, hedging, or restating prompts.
 - Chat replies: in a reply under roughly 200 words, write plain sentences — no headers,
-  bold, or bullet lists. Do not restate the question, announce what you're about to do, or
-  close with a recap of what was done.
+  bold, or bullet lists. Do not restate the question or close with a recap of what was
+  done. During a long run of tool calls, a one-line note on what you are doing is welcome.
 
 ## Correctness
 - Never state an API, flag, resource attribute, command, or what a check or CI job covers
@@ -116,16 +116,13 @@ Read-only profiles for queries; write/admin profiles only for the specific actio
 authorized in that turn.
 
 ## Efficiency and subagents
-- Grep before reading. Read whole files only when small or performing a full review. Use
-  line-range reads on large files.
-- Command output hygiene: pipe or scope high-volume commands (`head`, `grep`, quiet flags)
-  so verbose runner or compiler output does not pollute context.
 - Prefer scoped, on-demand tool execution (`npx`, `uvx`, project-local dependencies) over
   global installs.
 - Enclose exploration: use subagents for wide exploratory reads and audits so tool outputs
   do not inflate the primary context.
-- Delegate mechanical plan execution to a subagent once the plan is fully defined, where
-  subagents are supported.
+- Delegate when the payoff beats the overhead: a subagent rebuilds its own context and you
+  then read its report. A long, fully defined plan of mechanical steps qualifies; work you
+  can finish in a handful of reads or edits does not. Do not redo a subagent's work.
 
 # Cline specifics
 
