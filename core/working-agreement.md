@@ -34,7 +34,8 @@
   docs it makes stale, in the same change.
 - A plan file opens with the `pentimento` frontmatter block and an H1 title line;
   without the H1 pentimento falls back to the filename slug.
-- The agent writes only `status: not-started`, `created`, and `intent: unset`.
+- The block is YAML frontmatter with its fields nested under a `pentimento:` key. The
+  agent writes only `status: not-started`, `created: <YYYY-MM-DD>`, and `intent: unset`.
   `status` is one of `not-started | partial | complete | superseded | unknown`
   and afterwards derives from Progress. `intent` is operator-owned, one of
   `active | queued | someday | abandoned | unset`; the agent never writes prose
