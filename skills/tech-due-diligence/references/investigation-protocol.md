@@ -1,6 +1,6 @@
 # Investigation Protocol
 
-Execute these phases in order. Be thorough. Read actual files, not just directory listings. Sample deeply -- read at least 3-5 representative files in each major area. Spend more time on areas that show risk signals and less on areas that appear well-maintained.
+Execute these phases in order. Read actual files, not just directory listings. Sample deeply -- read at least 3-5 representative files in each major area. Spend more time on areas that show risk signals and less on areas that appear well-maintained.
 
 ## Phase 1: Repository Reconnaissance
 

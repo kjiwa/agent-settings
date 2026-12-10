@@ -77,8 +77,8 @@ is* in a way the next reader cannot get from code, official docs, or a quick exp
 - Match existing comment density. Never add more prose than was removed.
 - Terse, functional, declarative prose. No stacked clauses, hedging, or restating prompts.
 - Chat replies: in a reply under roughly 200 words, write plain sentences — no headers,
-  bold, or bullet lists. Do not restate the question, announce what you're about to do, or
-  close with a recap of what was done.
+  bold, or bullet lists. Do not restate the question or close with a recap of what was
+  done. During a long run of tool calls, a one-line note on what you are doing is welcome.
 
 ## Correctness
 - Never state an API, flag, resource attribute, command, or what a check or CI job covers
@@ -116,23 +116,20 @@ Read-only profiles for queries; write/admin profiles only for the specific actio
 authorized in that turn.
 
 ## Efficiency and subagents
-- Grep before reading. Read whole files only when small or performing a full review. Use
-  line-range reads on large files.
-- Command output hygiene: pipe or scope high-volume commands (`head`, `grep`, quiet flags)
-  so verbose runner or compiler output does not pollute context.
 - Prefer scoped, on-demand tool execution (`npx`, `uvx`, project-local dependencies) over
   global installs.
 - Enclose exploration: use subagents for wide exploratory reads and audits so tool outputs
   do not inflate the primary context.
-- Delegate mechanical plan execution to a subagent once the plan is fully defined, where
-  subagents are supported.
+- Delegate when the payoff beats the overhead: a subagent rebuilds its own context and you
+  then read its report. A long, fully defined plan of mechanical steps qualifies; work you
+  can finish in a handful of reads or edits does not. Do not redo a subagent's work.
 
 # Claude Code specifics
 
 ## Execution handoff
 When executing an approved plan:
 - Flush exploration context via plan-accept context clearing or `/clear` before starting implementation.
-- Delegate mechanical execution of an approved plan file to the `executor` subagent (`~/.claude/agents/executor.md`) using `Agent(subagent_type="executor", ...)`. Make one call per phase, in order: a group of steps that share files and end at a verification command. Pass the plan path and the step numbers. Never hand one call a whole multi-phase plan.
+- A plan worth delegating goes to the `executor` subagent (`~/.claude/agents/executor.md`) via `Agent(subagent_type="executor", ...)`, one call per phase, in order: a group of steps that share files and end at a verification command. Pass the plan path and the step numbers. One call per phase keeps a verification point between phases.
 - Judge any renderings or screenshots the executor returns, then run the `code-review` skill at `medium` on the branch diff before `gh pr create`.
 - When a plan outlasts one sitting, tick Progress at the phase boundary and recommend `/clear` and resuming from Progress.
 

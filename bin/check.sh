@@ -1873,6 +1873,69 @@ not authorized to read hf://x — set a Hugging Face token with read access to t
   _check_session_start_hook "$_cfh_dir" check-funes.sh "no funes" ""
 }
 
+# Writes a transcript at HOME $1, path $2 under .claude/projects, with one reply from model $3.
+_cah_transcript() {
+  _caht_file="$1/.claude/projects/$2"
+  mkdir -p "$(dirname "$_caht_file")"
+  printf '{"type":"assistant","message":{"model":"%s","id":"msg_1"}}\n' "$3" >"$_caht_file"
+}
+
+# A copy of the hook in its own repository, so a case controls audited-models.
+_cah_setup() {
+  _cahs_repo="$1/repo"
+  mkdir -p "$_cahs_repo/dot-claude/hooks" "$_cahs_repo/bin/lib" "$1/.claude"
+  cp "$REPO_DIR/dot-claude/hooks/check-audit.sh" "$_cahs_repo/dot-claude/hooks/"
+  cp "$REPO_DIR/bin/lib/common.sh" "$_cahs_repo/bin/lib/"
+  printf 'claude-opus-5-5\nclaude-sonnet-5-5\n' >"$_cahs_repo/audited-models"
+  ln -s "$_cahs_repo/dot-claude/hooks" "$1/.claude/hooks"
+}
+
+_cah_check_silent() {
+  _check_session_start_hook "$1" check-audit.sh "no projects directory" ""
+  mkdir -p "$1/.claude/projects"
+  _check_session_start_hook "$1" check-audit.sh "no transcripts" ""
+  _cah_transcript "$1" "a/one.jsonl" claude-opus-5-5
+  _cah_transcript "$1" "b/two.jsonl" claude-sonnet-5-5
+  _cah_transcript "$1" "b/synthetic.jsonl" "<synthetic>"
+  _check_session_start_hook "$1" check-audit.sh "all models listed" ""
+  printf '%s\n' '{"message":{"model":"claude-opus-5-5","content":"\"message\":{\"model\":\"claude-quoted-1\""}}' \
+    >"$1/.claude/projects/a/quoted.jsonl"
+  _check_session_start_hook "$1" check-audit.sh "model quoted in message text" ""
+  _cah_transcript "$1" "a/old.jsonl" claude-old-1
+  touch -t 202001010000 "$1/.claude/projects/a/old.jsonl"
+  _cah_transcript "$1" "a/session/nested.jsonl" claude-nested-1
+  _check_session_start_hook "$1" check-audit.sh "old and nested transcripts" ""
+}
+
+_cah_check_unlisted() {
+  _cah_transcript "$1" "a/zeta.jsonl" claude-zeta-9
+  _cah_transcript "$1" "b/new.jsonl" claude-new-1
+  _cah_transcript "$1" "b/again.jsonl" claude-new-1
+  _check_session_start_hook "$1" check-audit.sh "unlisted models" ": claude-new-1 claude-zeta-9 --"
+  _check_session_start_hook "$1" check-audit.sh "unlisted models, remedy" "/doctor prompt-audit"
+  _check_session_start_hook "$1" check-audit.sh "unlisted models, list path" "/repo/audited-models"
+}
+
+# Root reads a mode-000 file, so the unreadable cases would not fail there.
+_cah_check_unreadable() {
+  [ "$(id -u)" -ne 0 ] || return 0
+  chmod 000 "$1/.claude/projects/a/one.jsonl"
+  _check_session_start_hook "$1" check-audit.sh "unreadable transcript" "could not scan"
+  chmod 644 "$1/.claude/projects/a/one.jsonl"
+  chmod 000 "$1/repo/audited-models"
+  _check_session_start_hook "$1" check-audit.sh "unreadable list" "missing or unreadable"
+  chmod 644 "$1/repo/audited-models"
+}
+
+_check_audit_hook() {
+  _cah_setup "$1"
+  _cah_check_silent "$1"
+  _cah_check_unlisted "$1"
+  _cah_check_unreadable "$1"
+  rm -f "$1/repo/audited-models"
+  _check_session_start_hook "$1" check-audit.sh "missing list" "missing or unreadable"
+}
+
 _check_plans_sync_hook() {
   _cpsh_dir="$1"
   _cpsh_log="$_cpsh_dir/.claude/plans-sync.log"
@@ -2146,7 +2209,7 @@ _check_install_hermetic() {
   # Every suite reads the config table under its own HOME, never the user's.
   unset XDG_CONFIG_HOME AGENT_PLANS_REMOTE AGENT_SETTINGS_CONFIG_REMOTE
 
-  for _cih_suite in table-rows config-get basics settings preflight mcp hooks antigravity-stop sync-plans sync-settings links plan quota pin-model funes plans-sync guard; do
+  for _cih_suite in table-rows config-get basics settings preflight mcp hooks antigravity-stop sync-plans sync-settings links plan quota pin-model funes plans-sync guard audit; do
     mkdir -p "$_cih_root/$_cih_suite"
   done
 
@@ -2169,6 +2232,7 @@ _check_install_hermetic() {
   _check_funes_hook "$_cih_root/funes"
   _check_plans_sync_hook "$_cih_root/plans-sync"
   _check_guard_github_hook "$_cih_root/guard"
+  _check_audit_hook "$_cih_root/audit"
 
   _check_cleanup_dir "$_cih_root"
   trap - EXIT INT TERM

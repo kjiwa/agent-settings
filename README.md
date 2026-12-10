@@ -68,8 +68,8 @@ weights that decides how much of its capability is realized.
 - `dot-claude/settings.json` — model, permission mode, sandbox config, and hook wiring.
 - `dot-claude/hooks/` — the hook scripts, listed below (`guard-github.sh`), under State
   (`check-plan.sh`), and under Feedback (`check-links.sh`, `check-funes.sh`,
-  `check-sync.sh`, `log-quota.sh`), plus `session-end.sh` (backfill, then sync, on `SessionEnd`)
-  and `pin-model.sh` (puts the saved `model` back after a model pick, on `PostModelSwitch` and
+  `check-sync.sh`, `check-audit.sh`, `log-quota.sh`), plus `session-end.sh` (backfill, then
+  sync, on `SessionEnd`) and `pin-model.sh` (puts the saved `model` back after a model pick, on `PostModelSwitch` and
   `ConfigChange`). Each hook runs any Python, awk or jq program from a `.py`, `.awk` or `.jq`
   file beside it.
 - `dot-claude/hooks/guard-github.sh` — `PreToolUse` hook on Bash for people who manage GitHub
@@ -148,6 +148,9 @@ weights that decides how much of its capability is realized.
   background.
 - `dot-claude/hooks/check-sync.sh` — `SessionStart` hook that warns when the last plans, config,
   or settings sync failed.
+- `dot-claude/hooks/check-audit.sh` — `SessionStart` hook that warns when a model used in the last
+  day is not listed in `audited-models`.
+- `audited-models` — the model IDs the instructions have had a prompt audit for, one per line.
 - `bin/helpfmt.py` — argparse formatter that re-flows `--help` text to the terminal width.
 - `bin/usagelib/` — the report's pricing, ledger, rendering, paging, scan-cache, and source
   modules.

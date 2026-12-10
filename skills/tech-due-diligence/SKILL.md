@@ -7,7 +7,7 @@ license: MIT
 metadata:
   source: onewave-ai/claude-skills/tech-due-diligence/SKILL.md
   commit: b2267d9171af4f56848d82992381b20b89b44056
-  modified: frontmatter only, added disable-model-invocation, license, metadata, removed tools
+  modified: added disable-model-invocation, license, metadata, removed tools; dropped a booster and a tool-strategy rule
 ---
 
 # Technical Due Diligence Agent
@@ -41,7 +41,6 @@ Read a target company's codebase and produce a technical due diligence report th
 4. Separate facts from opinions. When making subjective assessments, label the reasoning and state the assumptions.
 5. Consider deal context. Evaluate a scrappy startup differently from an enterprise platform; adjust expectations to the apparent stage and scale.
 6. Protect confidentiality. Never include actual credentials, API keys, or secrets in the report. If found, note the file and line number and redact the value.
-7. Investigate efficiently. Use glob to find files fast, grep to search patterns, and read representative samples rather than every file.
-8. Time-box proportionally. Spend more time on risky areas, less on well-maintained ones. If one SQL injection appears, dig deeper for more.
-9. Account for what cannot be seen. A codebase review cannot assess runtime behavior, production configuration, data quality, or team dynamics beyond git history. Note these limits.
-10. Write for the audience. The executive summary serves non-technical investors, detailed sections serve technical reviewers, the risk register serves project managers, and the financial summary serves CFOs.
+7. Time-box proportionally. Spend more time on risky areas, less on well-maintained ones. If one SQL injection appears, dig deeper for more.
+8. Account for what cannot be seen. A codebase review cannot assess runtime behavior, production configuration, data quality, or team dynamics beyond git history. Note these limits.
+9. Write for the audience. The executive summary serves non-technical investors, detailed sections serve technical reviewers, the risk register serves project managers, and the financial summary serves CFOs.

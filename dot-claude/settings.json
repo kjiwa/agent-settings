@@ -54,6 +54,10 @@
           },
           {
             "type": "command",
+            "command": "\"$HOME/.claude/hooks/check-audit.sh\""
+          },
+          {
+            "type": "command",
             "command": "nohup \"$HOME/.claude/hooks/sync-plans.sh\" </dev/null >>\"$HOME/.claude/plans-sync.log\" 2>&1 &"
           },
           {

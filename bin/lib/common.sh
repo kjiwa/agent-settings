@@ -2,7 +2,7 @@
 # Shared POSIX helpers for table iteration, the config table, link path resolution, symlink
 # verification, build-artifact comparison, unattended git, lock files, sync hook logging,
 # SessionStart warnings, and JSON file merging. Sourced by install.sh, bin/check.sh, and
-# dot-claude/hooks/{check-funes,check-links,check-sync,guard-github,pin-model,sync-plans,sync-settings}.sh.
+# dot-claude/hooks/{check-audit,check-funes,check-links,check-sync,guard-github,pin-model,sync-plans,sync-settings}.sh.
 
 # Prints the SSH command git would use in directory $1, with prompting disabled and
 # timeouts that end a stalled connection.

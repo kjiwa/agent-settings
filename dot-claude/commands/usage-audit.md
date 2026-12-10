@@ -41,15 +41,20 @@ review, not something to automate further.
    ```sh
    find ~/.claude/projects -name '*.jsonl' -newermt <since> -exec jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and .name=="Bash") | .input.dangerouslyDisableSandbox == true' {} + | sort | uniq -c
    ```
-6. Propose edits to `core/working-agreement.md`, `overlays/*.md`, and `skills/*/SKILL.md`
-   using the routing rules in `docs/DERIVATION.md`. Cite the session and passage, or the
-   plan id, each proposed edit comes from.
+6. Ask the user to run `/doctor prompt-audit`, which catches stale facts and
+   conflicting instructions, and fold its findings into step 7.
 
-7. Follow the "Re-deriving the capability set" procedure in `docs/DERIVATION.md` and
-   propose status changes, citing the changelog version for each, as step 6 cites
+7. Propose edits to `core/working-agreement.md`, `overlays/*.md`, and `skills/*/SKILL.md`
+   using the routing rules in `docs/DERIVATION.md`. Cite the session and passage, or the
+   plan id, each proposed edit comes from. For each rule removed or rewritten since the
+   last audit, check whether `funes recall` shows the failure it guarded against, and
+   compare cost per week before and after the change with `bin/usage-report.py`.
+
+8. Follow the "Re-deriving the capability set" procedure in `docs/DERIVATION.md` and
+   propose status changes, citing the changelog version for each, as step 7 cites
    session passages.
 
-8. Security: `funes recall` for `dangerouslyDisableSandbox` retries and auto-mode
+9. Security: `funes recall` for `dangerouslyDisableSandbox` retries and auto-mode
    denials from the window. Propose `sandbox` network, `excludedCommands` or
    `credentials` edits where a pattern recurs, and review `/permissions` for drift
    from `dot-claude/settings.json`.
