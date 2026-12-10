@@ -54,7 +54,8 @@
           },
           {
             "type": "command",
-            "command": "\"$HOME/.claude/hooks/check-audit.sh\""
+            "command": "\"$HOME/.claude/hooks/check-audit.sh\"",
+            "timeout": 10
           },
           {
             "type": "command",

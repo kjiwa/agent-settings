@@ -1873,18 +1873,22 @@ not authorized to read hf://x — set a Hugging Face token with read access to t
   _check_session_start_hook "$_cfh_dir" check-funes.sh "no funes" ""
 }
 
-# Writes a transcript at HOME $1, path $2 under .claude/projects, with one reply from model $3.
+# Writes a transcript at HOME $1, path $2 under .claude/projects, with one reply from model $3
+# sent now, or at timestamp $4.
 _cah_transcript() {
   _caht_file="$1/.claude/projects/$2"
+  _caht_stamp=${4:-$(jq -nr 'now | todate')}
   mkdir -p "$(dirname "$_caht_file")"
-  printf '{"type":"assistant","message":{"model":"%s","id":"msg_1"}}\n' "$3" >"$_caht_file"
+  printf '{"type":"assistant","message":{"model":"%s","id":"msg_1"},"timestamp":"%s"}\n' \
+    "$3" "$_caht_stamp" >"$_caht_file"
 }
 
 # A copy of the hook in its own repository, so a case controls audited-models.
 _cah_setup() {
   _cahs_repo="$1/repo"
   mkdir -p "$_cahs_repo/dot-claude/hooks" "$_cahs_repo/bin/lib" "$1/.claude"
-  cp "$REPO_DIR/dot-claude/hooks/check-audit.sh" "$_cahs_repo/dot-claude/hooks/"
+  cp "$REPO_DIR/dot-claude/hooks/check-audit.sh" "$REPO_DIR/dot-claude/hooks/recent-models.awk" \
+    "$_cahs_repo/dot-claude/hooks/"
   cp "$REPO_DIR/bin/lib/common.sh" "$_cahs_repo/bin/lib/"
   printf 'claude-opus-5-5\nclaude-sonnet-5-5\n' >"$_cahs_repo/audited-models"
   ln -s "$_cahs_repo/dot-claude/hooks" "$1/.claude/hooks"
@@ -1898,13 +1902,18 @@ _cah_check_silent() {
   _cah_transcript "$1" "b/two.jsonl" claude-sonnet-5-5
   _cah_transcript "$1" "b/synthetic.jsonl" "<synthetic>"
   _check_session_start_hook "$1" check-audit.sh "all models listed" ""
-  printf '%s\n' '{"message":{"model":"claude-opus-5-5","content":"\"message\":{\"model\":\"claude-quoted-1\""}}' \
-    >"$1/.claude/projects/a/quoted.jsonl"
+  printf '{"message":{"model":"claude-opus-5-5","content":"\\"message\\":{\\"model\\":\\"claude-quoted-1\\""},"timestamp":"%s"}\n' \
+    "$(jq -nr 'now | todate')" >"$1/.claude/projects/a/quoted.jsonl"
   _check_session_start_hook "$1" check-audit.sh "model quoted in message text" ""
   _cah_transcript "$1" "a/old.jsonl" claude-old-1
   touch -t 202001010000 "$1/.claude/projects/a/old.jsonl"
   _cah_transcript "$1" "a/session/nested.jsonl" claude-nested-1
   _check_session_start_hook "$1" check-audit.sh "old and nested transcripts" ""
+  _cah_transcript "$1" "a/resumed.jsonl" claude-retired-1 2020-01-01T00:00:00.000Z
+  _check_session_start_hook "$1" check-audit.sh "old reply in a resumed transcript" ""
+  _cah_transcript "$1" "a/nul.jsonl" claude-opus-5-5
+  printf '\000\n' >>"$1/.claude/projects/a/nul.jsonl"
+  _check_session_start_hook "$1" check-audit.sh "NUL byte in a transcript" ""
 }
 
 _cah_check_unlisted() {
@@ -1914,6 +1923,7 @@ _cah_check_unlisted() {
   _check_session_start_hook "$1" check-audit.sh "unlisted models" ": claude-new-1 claude-zeta-9 --"
   _check_session_start_hook "$1" check-audit.sh "unlisted models, remedy" "/doctor prompt-audit"
   _check_session_start_hook "$1" check-audit.sh "unlisted models, list path" "/repo/audited-models"
+  _check_session_start_hook "$1" check-audit.sh "unlisted models, publish" "commit and push"
 }
 
 # Root reads a mode-000 file, so the unreadable cases would not fail there.

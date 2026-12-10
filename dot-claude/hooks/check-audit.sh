@@ -5,21 +5,14 @@
 # Always exits 0, silent when every model is listed or there are no recent transcripts.
 set -eu
 
-# Quotes inside message text are JSON-escaped, so only a reply's own model field matches.
-readonly MODEL_FIELD='"message":{"model":"claude-[^"]*'
-
-# find runs this on each batch of transcripts. No match is not a failure.
-_audit_grep() {
-  _ag_rc=0
-  LC_ALL=C grep -ho -- "$MODEL_FIELD" "$@" || _ag_rc=$?
-  [ "$_ag_rc" -le 1 ]
-}
-
+# Prints the models that replied in the last day, from the transcripts under $2, using the
+# awk program $1. The mtime filter only skips files that cannot hold such a reply.
 _audit_recent_models() {
-  _arm_matches=$(find -H "$2" -mindepth 2 -maxdepth 2 -name '*.jsonl' -mmin -1440 \
-    -exec "$1" --grep {} +) || return 1
-  [ -n "$_arm_matches" ] || return 0
-  printf '%s\n' "$_arm_matches" | sed 's/.*"//' | LC_ALL=C sort -u
+  _arm_since=$(jq -nr 'now - 86400 | todate') || return 1
+  _arm_models=$(LC_ALL=C find -H "$2" -mindepth 2 -maxdepth 2 -name '*.jsonl' -mmin -1440 \
+    -exec awk -v since="$_arm_since" -f "$1" {} +) || return 1
+  [ -n "$_arm_models" ] || return 0
+  printf '%s\n' "$_arm_models" | LC_ALL=C sort -u
 }
 
 # Prints the models in $1 that file $2 does not list, space-separated.
@@ -48,20 +41,15 @@ _audit_report() {
     return 0
   fi
   [ -n "$_ar_unlisted" ] || return 0
-  _audit_warn "agent-settings has no prompt audit for: $_ar_unlisted -- run /doctor prompt-audit, then add them to $_ar_list."
+  _audit_warn "agent-settings has no prompt audit for: $_ar_unlisted -- run /doctor prompt-audit, then add them to $_ar_list and commit and push it."
 }
 
 main() {
-  if [ "${1:-}" = "--grep" ]; then
-    shift
-    _audit_grep "$@"
-    return
-  fi
   _main_dir=$(cd -P -- "$(dirname "$0")" && pwd -P)
   _main_repo=$(cd -P -- "$_main_dir/../.." && pwd -P)
   # shellcheck source=bin/lib/common.sh
   . "$_main_repo/bin/lib/common.sh"
-  _audit_report "$0" "$_main_repo"
+  _audit_report "$_main_dir/recent-models.awk" "$_main_repo"
   exit 0
 }
 
