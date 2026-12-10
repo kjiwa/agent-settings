@@ -2,7 +2,8 @@
 
 ## Process
 - Plan first: explore, analyze, and align before writing code. Await explicit approval
-  before implementing.
+  before implementing, except a named, mechanical, single-file edit the operator asked
+  for: implement that directly.
 - Once a plan is approved, see it through: test, verify, commit, push, deploy, in the
   order that fits. Stop only for destructive actions, unverified breaking changes, or
   scope changes.
@@ -25,8 +26,9 @@
   step to tick the parent's `## Progress` with evidence (commit/PR, verification) and
   record non-obvious findings or handoff notes in the parent and affected plans before
   finishing.
-- Context hygiene: when transitioning from planning to execution, flush exploration
-  history. Do not carry multi-turn exploratory transcripts into implementation.
+- Context hygiene: the operator clears exploration history between planning and
+  execution. Write the plan to stand alone, and do not stop an approved plan to ask
+  for a clear.
 - Report the diff and the outcome directly. Do not restate the plan before executing
   it or narrate it back afterward; no completed-work summary tables.
 - Minimize external documentation. Prefer self-documenting code; do not create `.md`
@@ -34,7 +36,8 @@
   docs it makes stale, in the same change.
 - A plan file opens with the `pentimento` frontmatter block and an H1 title line;
   without the H1 pentimento falls back to the filename slug.
-- The agent writes only `status: not-started`, `created`, and `intent: unset`.
+- The block is YAML frontmatter with its fields nested under a `pentimento:` key. The
+  agent writes only `status: not-started`, `created: <YYYY-MM-DD>`, and `intent: unset`.
   `status` is one of `not-started | partial | complete | superseded | unknown`
   and afterwards derives from Progress. `intent` is operator-owned, one of
   `active | queued | someday | abandoned | unset`; the agent never writes prose
