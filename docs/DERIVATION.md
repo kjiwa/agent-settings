@@ -56,6 +56,7 @@ it, and the check keeps the two from drifting.
 - `paths:` scopes a skill to matching files and removes it from the skill listing —
   and, observed, from slash autocomplete — in sessions where nothing has matched yet.
   A fresh session has read no file, so a `paths:`-scoped skill is invisible at startup.
+  A match lists the skill without loading its body (probed at 2.1.337).
 - Therefore: set `paths:` only when the domain is genuinely confined to those files.
   No current skill is; each relies on `description` alone.
 

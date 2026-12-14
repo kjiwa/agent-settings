@@ -37,27 +37,27 @@ The `claude-fable-5-2` key pins `high`, since Fable 5.2 defaults to `medium` and
 top-level `effortLevel` in user settings. Fable 5.2 requires Claude Code
 2.1.321; the key does not cover other Fable versions.
 
-## Prompt phrasing and lifecycle authorization
+## Prompt phrasing
 
-Turn round-trips re-send the cumulative context window. A task that pauses for confirmation
-at every intermediate step costs significantly more tokens than an autonomous run.
+A prompt carries what only the operator knows about this task. Standing text belongs in
+the instructions (`core/working-agreement.md`, an overlay, a skill), which get a prompt
+audit per model (`audited-models`), or in a hook when it must happen every time.
 
-### Front-loaded authorization
-Authorize the complete lifecycle in the opening message for execution tasks:
-> "Execute the plan to completion: implement changes, verify with `<test_command>`, commit,
-> and push. Stop and prompt only if destructive actions, unverified breaking changes, or
-> scope alterations arise."
+### What a prompt carries
+- The goal, and why it matters.
+- The files to change and the reference to follow, when known.
+- What done looks like: a command that passes or an outcome to observe.
+- Facts about this task: live credentials, production authority, leave for drive-by fixes.
+- Decisions already made, and what was tried.
+
+Turn round-trips re-send the cumulative context window, so give one task per session: a
+prompt that mixes questions with work is answered in rounds.
 
 ### Exploration fences
 Prevent agents from mutating files during open investigations:
 > "Root-cause `<issue>` using read-only inspection. Do not modify files or run mutating
 > commands. Output findings and a concrete plan naming files touched and verification
 > commands."
-
-### Scoped execution from a reference
-Avoid vague prompts that invite exploratory searching:
-> "Apply the convention in `<path/to/reference>` to `<path/to/target>`. Run `<command>`
-> to verify. Do not generate documentation."
 
 ### Web UI work
 `web-ui` loads on its own for HTML and CSS work. Type `/frontend-design` as well only for
