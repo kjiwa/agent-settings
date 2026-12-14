@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Mock Anthropic + OpenAI-compatible chat endpoint for hermetic harness tests.
+"""Mock Anthropic Messages endpoint for hermetic harness tests.
 
-Serves POST /v1/messages (Anthropic) and POST /v1/chat/completions
-(OpenAI-compatible) on 127.0.0.1:0, appends each completion request body (not count_tokens) to a capture
+Serves POST /v1/messages on 127.0.0.1:0, appends each completion request body (not count_tokens) to a capture
 file as one JSON line, and replies with a canned one-token completion so the
 calling CLI's turn finishes instead of streaming forever. Stdlib only.
 
@@ -58,41 +57,8 @@ def _anthropic_sse_events():
     yield "message_stop", {"type": "message_stop"}
 
 
-def _openai_reply():
-    return {
-        "id": "chatcmpl_mock",
-        "object": "chat.completion",
-        "model": "mock-model",
-        "choices": [
-            {
-                "index": 0,
-                "message": {"role": "assistant", "content": "ok"},
-                "finish_reason": "stop",
-            }
-        ],
-        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-    }
-
-
-def _openai_sse_chunks():
-    yield {
-        "id": "chatcmpl_mock",
-        "object": "chat.completion.chunk",
-        "model": "mock-model",
-        "choices": [{"index": 0, "delta": {"role": "assistant", "content": "ok"}, "finish_reason": None}],
-    }
-    yield {
-        "id": "chatcmpl_mock",
-        "object": "chat.completion.chunk",
-        "model": "mock-model",
-        "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
-    }
-
-
 def _is_captured_path(path):
-    if path.startswith("/v1/messages"):
-        return not path.startswith("/v1/messages/count_tokens")
-    return path.startswith("/v1/chat/completions")
+    return path.startswith("/v1/messages") and not path.startswith("/v1/messages/count_tokens")
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -141,14 +107,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/v1/messages/count_tokens"):
             self._reply_json({"input_tokens": 1})
             return
-        wants_stream = isinstance(parsed, dict) and bool(parsed.get("stream"))
-
-        is_anthropic = self.path.startswith("/v1/messages")
-        if wants_stream:
-            self._reply_sse(is_anthropic)
+        if not self.path.startswith("/v1/messages"):
+            self._reply_json({"error": {"type": "not_found_error", "message": "not found"}}, status=404)
+        elif isinstance(parsed, dict) and parsed.get("stream"):
+            self._reply_sse()
         else:
-            reply = _anthropic_reply() if is_anthropic else _openai_reply()
-            self._reply_json(reply)
+            self._reply_json(_anthropic_reply())
 
     def _reply_json(self, reply, status=200):
         payload = json.dumps(reply).encode("utf-8")
@@ -158,20 +122,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
-    def _reply_sse(self, is_anthropic):
+    def _reply_sse(self):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
-        if is_anthropic:
-            for event, data in _anthropic_sse_events():
-                chunk = f"event: {event}\ndata: {json.dumps(data)}\n\n"
-                self.wfile.write(chunk.encode("utf-8"))
-        else:
-            for data in _openai_sse_chunks():
-                chunk = f"data: {json.dumps(data)}\n\n"
-                self.wfile.write(chunk.encode("utf-8"))
-            self.wfile.write(b"data: [DONE]\n\n")
+        for event, data in _anthropic_sse_events():
+            chunk = f"event: {event}\ndata: {json.dumps(data)}\n\n"
+            self.wfile.write(chunk.encode("utf-8"))
 
 
 def main():

@@ -8,17 +8,12 @@ _run_cleanup() {
   _rc_pid="$1"
   _rc_home="$2"
   [ -z "$_rc_pid" ] || kill "$_rc_pid" 2>/dev/null || true
-  if [ -n "$_rc_home" ]; then
-    _rc_escaped=$(printf '%s' "$_rc_home" | sed 's/[][\\.^$*+?(){}|]/\\&/g')
-    pkill -f -- "--cline-hub-daemon --cwd $_rc_escaped" 2>/dev/null || true
-    rm -rf "$_rc_home" 2>/dev/null || true
-  fi
+  [ -z "$_rc_home" ] || rm -rf "$_rc_home" 2>/dev/null || true
 }
 
 _run_runner_name() {
   case "$1" in
     claude-code) printf '%s\n' "claude_code" ;;
-    cline) printf '%s\n' "cline" ;;
     *)
       echo "No runner for harness: $1" >&2
       exit 1
@@ -96,7 +91,7 @@ _run_wait_port() {
 }
 
 _run_export_env() {
-  unset CLAUDE_CONFIG_DIR CLINE_DIR CLINE_DATA_DIR CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX ANTHROPIC_MODEL
+  unset CLAUDE_CONFIG_DIR CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX ANTHROPIC_MODEL
   NO_PROXY=127.0.0.1
   PATH="$FAKE_HOME/.stub-bin:$PATH"
   export NO_PROXY REPO_DIR FAKE_HOME CAPTURE_FILE MOCK_PORT TIMEOUT_BIN PATH
@@ -104,7 +99,7 @@ _run_export_env() {
 
 main() {
   if [ $# -ne 1 ]; then
-    echo "usage: $0 <claude-code|cline>" >&2
+    echo "usage: $0 <claude-code>" >&2
     exit 1
   fi
   _main_runner_name=$(_run_runner_name "$1")

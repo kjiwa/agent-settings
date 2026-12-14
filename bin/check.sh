@@ -1,9 +1,9 @@
 #!/bin/sh
 # Repository consistency and validation check. Mirrors .github/workflows/check.yml:
-# needs `pip install -r requirements.txt` (provides shellcheck and ruff), `npm ci && npm rebuild`,
+# needs `pip install -r requirements.txt` (provides shellcheck and ruff), `npm ci`,
 # `npx playwright install chromium`, a prior ./install.sh, and on Linux bubblewrap and socat, plus
-# kernel.apparmor_restrict_unprivileged_userns=0 on Ubuntu 24.04+. CLAUDE_BIN and CLINE_BIN
-# override the harness test binaries (defaulting to node_modules/.bin/*, then PATH).
+# kernel.apparmor_restrict_unprivileged_userns=0 on Ubuntu 24.04+. CLAUDE_BIN
+# overrides the harness test binary (defaulting to node_modules/.bin/claude, then PATH).
 set -eu
 
 _check_mktemp_dir() {
@@ -2248,48 +2248,6 @@ _check_install_hermetic() {
   trap - EXIT INT TERM
 }
 
-_check_parquet_conversion() {
-  _cpc_dir=$(_check_mktemp_dir "agent-settings-parquet-test")
-  trap '_check_cleanup_dir "$_cpc_dir"' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-
-  _cpc_session_id="test-session-001"
-  _cpc_sdir="$_cpc_dir/sessions/$_cpc_session_id"
-  mkdir -p "$_cpc_sdir"
-
-  printf '{"session_id": "%s", "title": "test", "started_at": 1700000000000, "model": "test-model"}\n' \
-    "$_cpc_session_id" >"$_cpc_sdir/$_cpc_session_id.json"
-  printf '{"messages": [{"role": "user", "content": [{"type": "text", "text": "hello"}]}]}\n' \
-    >"$_cpc_sdir/$_cpc_session_id.messages.json"
-
-  _cpc_session_id2="test-session-002"
-  _cpc_sdir2="$_cpc_dir/sessions/$_cpc_session_id2"
-  mkdir -p "$_cpc_sdir2"
-
-  printf '{"session_id": "%s", "title": "test", "started_at": 1700000000000, "model": "test-model"}\n' \
-    "$_cpc_session_id2" >"$_cpc_sdir2/$_cpc_session_id2.json"
-  printf '[{"type": "say", "say": "user_feedback", "text": "hello", "ts": 1700000000000}]\n' \
-    >"$_cpc_sdir2/$_cpc_session_id2.messages.json"
-
-  python3 "$REPO_DIR/bin/cline_to_parquet.py" \
-    -s "$_cpc_dir/sessions" \
-    -o "$_cpc_dir/output.parquet" >/dev/null 2>&1 || {
-      echo "Parquet conversion test failed" >&2
-      exit 1
-    }
-
-  if [ ! -s "$_cpc_dir/output.parquet" ]; then
-    echo "Parquet output file is missing or empty" >&2
-    exit 1
-  fi
-
-  python3 "$REPO_DIR/bin/check/parquet_rows.py" "$_cpc_dir/output.parquet"
-
-  _check_cleanup_dir "$_cpc_dir"
-  trap - EXIT INT TERM
-}
-
 _validate_shell_scripts() {
   if ! command -v shellcheck >/dev/null 2>&1; then
     echo "shellcheck is required but not installed" >&2
@@ -2370,7 +2328,6 @@ _validate_python_scripts() {
     esac
     python3 -m py_compile "$_vps_py"
   done
-  "$REPO_DIR/bin/cline_to_parquet.py" --check
   for _vps_test in "$REPO_DIR/bin/check/"*_test.py; do
     [ -f "$_vps_test" ] || continue
     "$_vps_test"
@@ -2553,7 +2510,6 @@ main() {
 
   echo "Validating JSON configs..."
   "$REPO_DIR/bin/check/settings.py" "$REPO_DIR/dot-claude/settings.json"
-  "$REPO_DIR/bin/check/settings.py" "$REPO_DIR/dot-cline/global-settings.json"
 
   echo "Validating subagent, command, and skill frontmatter..."
   _validate_frontmatter
@@ -2578,17 +2534,11 @@ main() {
   echo "Running hermetic install and hook tests..."
   _check_install_hermetic
 
-  echo "Running parquet conversion test..."
-  _check_parquet_conversion
-
   echo "Running web UI verification script test..."
   _check_web_ui_verify
 
   echo "Running Claude Code harness test..."
   "$REPO_DIR/bin/harness/run.sh" claude-code
-
-  echo "Running Cline harness test..."
-  "$REPO_DIR/bin/harness/run.sh" cline
 
   echo "All checks passed."
 }

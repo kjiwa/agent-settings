@@ -49,13 +49,7 @@ quota, run `/quota-audit`.
 | `funes scrub` | Redact secrets in rows indexed before redaction existed |
 
 `funes status` shows the memory this host is bound to; add `--memory <owner/name>` to read a
-different one. Cline transcripts enter local
-memory through a parquet bridge:
-
-```sh
-python3 bin/cline_to_parquet.py -o ~/.local/share/cline-funes/cline_sessions.parquet
-funes index ~/.local/share/cline-funes/cline_sessions.parquet
-```
+different one.
 
 `funes index` and `funes push` require `trufflehog` on `$PATH` (step 2 of the new-machine setup below).
 
@@ -84,7 +78,6 @@ Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then:
 | A recent session is missing from recall | The plugin publishes at `SessionStart` and `SessionEnd` | Wait, or push by hand |
 | Every `funes index` aborts with "the claude integration does not match this version of funes" | `funes update` replaced the binary and the integration (plugin, hooks) was not refreshed | `funes add claude` |
 | Agent-run `--memory` returns local results | The sandbox hides the token | Use the MCP tools |
-| `--harness cline` is rejected | Not a supported harness value | Filter with `sessions --repo` |
 
 ## Should I keep it?
 

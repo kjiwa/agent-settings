@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared POSIX helpers sourced by bin/harness/{claude_code,cline}.sh.
+# POSIX helpers sourced by bin/harness/claude_code.sh.
 
 _harness_resolve_bin() {
   _hrb_override="$1"

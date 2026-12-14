@@ -1,6 +1,6 @@
 # agent-settings
 
-An opinionated setup for coding agents (Claude Code, Cline, Antigravity): a shared working
+An opinionated setup for coding agents (Claude Code, Antigravity): a shared working
 agreement, per-harness overlays, skills, hooks and settings, kept out of every project repo so
 no project carries a tool-specific file it doesn't need.
 
@@ -9,8 +9,8 @@ rules about how code gets written and verified. It runs unmodified; changing an 
 forking. It comes with no support promise.
 
 `install.sh` changes your home directory:
-- symlinks rules, agents, hooks, commands and skills under `~/.claude`, `~/.cline`, `~/.agents`
-  and `~/.gemini`, moving a file or directory already there to `.bak`;
+- symlinks rules, agents, hooks, commands and skills under `~/.claude` and `~/.gemini`,
+  moving a file or directory already there to `.bak`;
 - merges its settings into `~/.claude/settings.json`, overwriting values you set for the same keys;
 - registers funes and pentimento for Antigravity, each when it and Antigravity are installed;
 - clones the config and plans repositories you name under Configuration.
@@ -28,7 +28,7 @@ flowchart LR
   end
   subgraph machine["Your machine"]
     checkout["checkout"]
-    homes["~/.claude  ~/.cline<br/>~/.agents  ~/.gemini"]
+    homes["~/.claude  ~/.gemini"]
     table["config table"]
     plandir["~/.claude/plans"]
   end
@@ -47,11 +47,11 @@ weights that decides how much of its capability is realized.
 ### Instructions
 - `core/working-agreement.md` — model- and harness-agnostic rules: code quality,
   comments, judgment, verification, credentials, subagent discipline.
-- `overlays/{claude-code,cline,antigravity}.md` — per-harness deltas: what that
+- `overlays/{claude-code,antigravity}.md` — per-harness deltas: what that
   specific model or harness doesn't already do natively and needs told. Thin by
   design — an empty-looking overlay means the harness needs nothing beyond core, not
   that it was skipped.
-- `build/{CLAUDE,AGENTS,GEMINI}.md` — core plus one overlay each, committed and regenerated
+- `build/{CLAUDE,GEMINI}.md` — core plus one overlay each, committed and regenerated
   by `install.sh` through `bin/build-rules.sh`.
 - `skills/` — `terraform`, `posix-shell`, `prior-plans`, `web-ui`: on-demand domain depth across harnesses.
   `prior-plans` comes from [`pentimento`](https://github.com/kjiwa/pentimento)'s `integrations/claude`.
@@ -82,7 +82,6 @@ weights that decides how much of its capability is realized.
   re-deriving instructions from recent transcripts via funes; `/quota-audit` is the raw
   accounting re-run of the weekly quota and token audit from `~/.claude` data, no funes
   dependency.
-- `dot-cline/global-settings.json` — Cline's non-secret global settings.
 - `docs/CAPABILITIES.md` — Claude Code mechanisms in use, declined, or not yet evaluated.
 
 ### Environment
@@ -91,7 +90,7 @@ weights that decides how much of its capability is realized.
   `uv` or `npx`, a missing global git identity, and a `claude` version that differs from the
   `package.json` pin. Builds `build/` from the `harnesses` table (overlay to output),
   symlinks every destination listed in `links` (rules files, `dot-claude/{agents,hooks,commands}`,
-  `skills/`, and `dot-cline/global-settings.json`), merges `dot-claude/settings.json` into
+  and `skills/`), merges `dot-claude/settings.json` into
   `~/.claude/settings.json` (repo values win on conflict, and an array the repo sets replaces
   the machine's; machine-only keys are kept, deleted keys must be removed by hand;
   `check-links.sh` warns when the repo file changes),
@@ -99,7 +98,7 @@ weights that decides how much of its capability is realized.
   (see Configuration). Add a harness or change a destination by editing `harnesses` and `links`.
 - `bin/lib/` — shared POSIX shell helpers sourced by `install.sh`, `bin/check.sh`, and hooks in
   `dot-claude/hooks/`.
-- `package.json`, `requirements.txt` — pin the Claude Code and Cline binaries, Playwright and axe
+- `package.json`, `requirements.txt` — pin the Claude Code binary, Playwright and axe
   for `skills/web-ui/scripts/verify.mjs`, and the Python tools that `bin/check.sh` and CI run.
 - `.python-version`, `ruff.toml` — the Python version CI installs and the `ruff check bin dot-claude/hooks` settings.
 - `.github/dependabot.yml` — monthly grouped updates for Actions, npm, and pip.
@@ -127,14 +126,12 @@ weights that decides how much of its capability is realized.
   criterion.
 - `~/.claude/funes-status.txt` — the last `funes status` output, kept by `check-funes.sh` (under
   Feedback).
-- `bin/cline_to_parquet.py` — converts Cline session JSON transcripts into funes parquet trace format
-  for cross-harness recall and derivation.
 
 ### Feedback
 - `bin/check.sh` — runs every repository validation and harness test; its header lists prerequisites.
   `bin/check/` holds the Python validators and unit tests it calls, and `bin/check/fixtures/web-ui/`
   the clean and defective pages that test `verify.mjs`.
-- `bin/harness/` — runs the real Claude Code and Cline binaries against a local mock API
+- `bin/harness/` — runs the real Claude Code binary against a local mock API
   and asserts on the request body that the working agreement, skills, agents, commands,
   and hook output actually loaded. Antigravity has no headless entry point and is checked
   structurally.
@@ -164,30 +161,11 @@ weights that decides how much of its capability is realized.
 ## What's deliberately not here
 Anything machine-local, secret, or that could contain account-specific detail:
 session transcripts, per-project memory (synced through your plans repository),
-shell snapshots, file-history, IDE state,
-`~/.cline/data/settings/providers.json` (holds a live API key) and `secrets.json`, and
-everything under `~/.cline/data/sessions/` and `db/`. Those stay where they are and
+shell snapshots, file-history, and IDE state. Those stay where they are and
 are never committed to this repo.
 
-`~/.cline/data/globalState.json` is excluded on purpose, not by oversight. Every VS
-Code window holds its own in-memory snapshot of that file from when it opened and
-rewrites it wholesale on any settings change — there is no re-read or merge, so two
-windows open at once will silently discard each other's changes. Symlinking it into
-this repo wouldn't fix that; the race happens upstream of the file. Change Cline
-settings in one window, then reload the others (**Developer: Reload Window**) rather
-than editing multiple windows and expecting the values to merge. Cline's `next`-core
-provider settings (`providers.json`, model/effort/provider) are a separate,
-non-symlinked store that doesn't have this problem — prefer it as the source of truth
-once a given setting has migrated there.
-
-Cline's Background Edit and Terminal Execution Mode toggles have no file-backed
-representation anywhere — not in `~/.cline/data`, not as a `cline.*` key in VS Code's
-`settings.json`, not in its `state.vscdb`. Set them by hand after install:
-**Settings → Background Edit → on**, **Settings → Terminal Execution Mode → Background
-Exec**, and disable error/usage reporting in the same panel.
-
 Terraform-apply approval gates and credential-profile names are per-task, not global,
-and belong in the task prompt, not in `overlays/cline.md`.
+and belong in the task prompt, not in an overlay.
 
 Per-machine keys go in `~/.claude/settings.json` under keys `dot-claude/settings.json` does not
 set; the `install.sh` merge keeps them (see Environment).
