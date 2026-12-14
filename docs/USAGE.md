@@ -143,7 +143,8 @@ Claude Code refuses to write memory through a symlink.
 ### Settings sync
 `dot-claude/hooks/sync-settings.sh` keeps this repository's checkout current on every machine.
 In the background on `SessionStart` it fetches `origin` and fast-forwards `main` when it is
-behind. It then runs `./install.sh`, which rebuilds `build/` and re-merges `settings.json`,
+behind. It then runs `./install.sh`, which rebuilds `build/`, removes links for rows dropped from `links`, and re-merges
+`settings.json`,
 unless that already succeeded at the checked-out commit
 (`~/.claude/.agent-settings-installed`), so a failed install is retried and a pull made by
 hand is installed. The new settings apply from the next session. Set `AGENT_SETTINGS_DIR` to

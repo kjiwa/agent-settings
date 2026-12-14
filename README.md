@@ -10,7 +10,8 @@ forking. It comes with no support promise.
 
 `install.sh` changes your home directory:
 - symlinks rules, agents, hooks, commands and skills under `~/.claude` and `~/.gemini`,
-  moving a file or directory already there to `.bak`;
+  moving a file or directory already there to `.bak`, and removes a link it made for a
+  destination since dropped from `links`;
 - merges its settings into `~/.claude/settings.json`, overwriting values you set for the same keys;
 - registers funes and pentimento for Antigravity, each when it and Antigravity are installed;
 - clones the config and plans repositories you name under Configuration.
@@ -90,7 +91,9 @@ weights that decides how much of its capability is realized.
   `uv` or `npx`, a missing global git identity, and a `claude` version that differs from the
   `package.json` pin. Builds `build/` from the `harnesses` table (overlay to output),
   symlinks every destination listed in `links` (rules files, `dot-claude/{agents,hooks,commands}`,
-  and `skills/`), merges `dot-claude/settings.json` into
+  and `skills/`), removes its own link for a row that has left `links` since the last run
+  (it keeps a copy of the table in `~/.claude/.agent-settings-links`), merges
+  `dot-claude/settings.json` into
   `~/.claude/settings.json` (repo values win on conflict, and an array the repo sets replaces
   the machine's; machine-only keys are kept, deleted keys must be removed by hand;
   `check-links.sh` warns when the repo file changes),
