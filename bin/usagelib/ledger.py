@@ -24,6 +24,7 @@ class Activity:
     quota_readings: list
     spend_readings: list  # (fetchedAtMs, dollars or None, enabled)
     cap_lockouts: list  # times a spend cap blocked extra usage
+    first_plans: list = ()  # {"time", "model", "approved"} per session's first presented plan
 
 
 @dataclass(frozen=True)
@@ -165,6 +166,7 @@ def _new_row(plans):
         "turn_count": 0,
         "parts": pricing.new_cost_parts(),
         "model_usd": {},
+        "first_plans": {},
     }
 
 
@@ -227,6 +229,14 @@ def _add_turns(bucket, turns):
             _accumulate_turn(row, turn)
 
 
+def _add_first_plans(bucket, first_plans):
+    for plan in first_plans:
+        if (row := bucket(plan["time"])) is not None:
+            counts = row["first_plans"].setdefault(plan["model"], [0, 0])
+            counts[0] += plan["approved"]
+            counts[1] += 1
+
+
 def _add_lockouts(bucket, lockouts):
     for moment, kind in lockouts:
         if (row := bucket(moment)) is not None:
@@ -249,6 +259,7 @@ def build_rows(first_boundary, count, activity, plan_times):
     _add_sessions(bucket, activity.session_starts)
     _add_plans(bucket, plan_times)
     _add_turns(bucket, activity.turns)
+    _add_first_plans(bucket, activity.first_plans)
     _add_lockouts(bucket, activity.lockouts)
     _add_utilization(bucket, activity.quota_readings)
     _accumulate_spend(bucket, activity.spend_readings, activity.cap_lockouts)
@@ -273,10 +284,13 @@ def derive_metrics(row, models=()):
     plans = row["plans"]
     turns = row["turn_count"]
     total_input = row["total_input"]
+    presented = sum(counts[1] for counts in row["first_plans"].values())
+    approved = sum(counts[0] for counts in row["first_plans"].values())
     metrics = {
         "quota": quota,
         "p/10%": (plans / quota * 10) if quota and plans is not None else None,
         "usd/%": (usd / quota) if quota else None,
+        "plan1%": (approved / presented * 100) if presented else None,
         "usd/plan": (usd / plans) if plans else None,
         "turns/plan": (turns / plans) if plans else None,
         "ctx_k/turn": (total_input / turns / 1000) if turns else None,

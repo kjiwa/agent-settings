@@ -1090,6 +1090,93 @@ def reset_warnings():
     warn.WARNED.clear()
 
 
+def plan_call(call_id, minute, model="claude-opus-5-5", entry_type="assistant", **extra):
+    block = {"type": "tool_use", "id": call_id, "name": "ExitPlanMode", "input": {"plan": "p"}}
+    entry = {"type": entry_type, "timestamp": f"2026-10-01T10:{minute:02d}:00Z", "message": {"id": f"m{call_id}", "content": [block]}}
+    if model:
+        entry["message"]["model"] = model
+    return json.dumps({**entry, **extra})
+
+
+def plan_result(call_id, minute, is_error=None):
+    block = {"type": "tool_result", "tool_use_id": call_id}
+    if is_error is not None:
+        block["is_error"] = is_error
+    return json.dumps({"type": "user", "timestamp": f"2026-10-01T10:{minute:02d}:00Z", "message": {"content": [block]}})
+
+
+def first_plan_of(lines, name="p1/sess1.jsonl"):
+    (_, _, _, sessions, _), _ = scan_lines([json.dumps({"type": "user", "timestamp": "2026-10-01T09:00:00Z", "cwd": "/a"}), *lines], name)
+    plan = sessions["sess1"].get("first_plan")
+    return plan and {**plan, "time": plan["time"].isoformat()}
+
+
+class FirstPlanTests(unittest.TestCase):
+    def test_an_approved_first_plan_is_attributed_to_its_model_and_time(self):
+        plan = first_plan_of([plan_call("t1", 1), plan_result("t1", 2, is_error=False)])
+        self.assertEqual(plan, {"time": "2026-10-01T10:01:00+00:00", "model": "claude-opus-5-5", "approved": True})
+
+    def test_a_result_without_is_error_is_approved(self):
+        self.assertTrue(first_plan_of([plan_call("t1", 1), plan_result("t1", 2)])["approved"])
+
+    def test_a_revised_first_plan_counts_as_not_approved_even_when_a_later_plan_is(self):
+        plan = first_plan_of([
+            plan_call("t1", 1), plan_result("t1", 2, is_error=True),
+            plan_call("t2", 3, model="claude-fable-5-2"), plan_result("t2", 4, is_error=False),
+        ])
+        self.assertEqual((plan["approved"], plan["model"]), (False, "claude-opus-5-5"))
+
+    def test_repeated_ids_in_api_request_blob_entries_are_ignored(self):
+        plan = first_plan_of([
+            plan_call("t1", 0, model=None, entry_type="api-request-blob"),
+            plan_call("t1", 1),
+            plan_result("t1", 2, is_error=False),
+        ])
+        self.assertEqual((plan["time"], plan["model"]), ("2026-10-01T10:01:00+00:00", "claude-opus-5-5"))
+
+    def test_a_session_without_a_plan_has_no_first_plan(self):
+        self.assertIsNone(first_plan_of([assistant_line("m1")]))
+
+    def test_a_plan_without_a_result_is_not_counted(self):
+        self.assertIsNone(first_plan_of([plan_call("t1", 1)]))
+
+    def test_sidechain_entries_are_skipped(self):
+        plan = first_plan_of([plan_call("t0", 0, isSidechain=True), plan_call("t1", 1), plan_result("t1", 2, is_error=False)])
+        self.assertEqual(plan["time"], "2026-10-01T10:01:00+00:00")
+
+    def test_a_subagent_transcript_has_no_first_plan(self):
+        self.assertIsNone(first_plan_of(
+            [plan_call("t1", 1), plan_result("t1", 2, is_error=False)], name="p1/sess1/subagents/agent-1.jsonl"
+        ))
+
+    def test_the_tables_count_approved_over_presented_by_model_and_week(self):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+
+        def plan(week, model, approved):
+            return {"time": w0 + week * ledger.WEEK + timedelta(hours=1), "model": model, "approved": approved}
+
+        plans = [
+            plan(0, "claude-opus-5-5", True), plan(0, "claude-opus-5-5", False), plan(1, "claude-opus-5-5", True),
+            plan(2, "claude-fable-5-2", False), plan(2, "claude-opus-5-5", True), plan(3, "claude-opus-5-5", True),
+        ]
+        activity = ledger.Activity([], [week_turn(week, "claude-opus-5-5") for week in range(4)], [], {}, [], [], [], plans)
+        rows = ledger.build_rows(w0, 4, activity, [])
+        tables = dict(render.render_changes(claude.SOURCE, rows, 100))
+        self.assertEqual(
+            [line.split() for line in tables["First plan approved, by planning model"].splitlines()],
+            [["metric", "baseline", "last", "full", "current"],
+             ["fable-5-2", "0/1", "0/1", "-"],
+             ["opus-5-5", "3/4", "1/1", "1/1"]],
+        )
+        [plan1] = [line.split() for line in tables["This week vs normal"].splitlines() if line.startswith("plan1%")]
+        self.assertEqual(plan1[1:], ["50.0", "50.0!", "100.0!"])
+
+    def test_no_plans_leave_the_table_out_and_antigravity_omits_the_row(self):
+        rows = ledger.build_rows(datetime(2026, 10, 1, tzinfo=UTC), 2, ledger.Activity([], [week_turn(0, "gemini-4-neon")], [], {}, [], [], []), [])
+        self.assertNotIn("First plan approved, by planning model", dict(render.render_changes(antigravity.SOURCE, rows, 100)))
+        self.assertNotIn("plan1%", dict(render.render_changes(antigravity.SOURCE, rows, 100))["This week vs normal"])
+
+
 class HelpTests(unittest.TestCase):
     def test_help_reflows_to_the_terminal_width(self):
         assert_help_reflows(

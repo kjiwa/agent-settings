@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print weekly Claude Code and Antigravity usage ledgers, oldest week first.
 
-Each tool gets its own section: a ledger, three change tables, and the costliest
+Each tool gets its own section: a ledger, change tables, and the costliest
 sessions of one week.
 
 Each row is one Claude weekly quota window: a 7-day UTC span stepped back from
@@ -78,9 +78,18 @@ moved from the median of the four weeks before it.
 
 This week vs normal. p/10%, usd/% and hit% are the ledger's.
   usd/plan        usd per plan.
+  plan1%          share of sessions whose first presented plan (ExitPlanMode)
+                  was approved, not revised or declined; Claude only. Sessions
+                  that present no plan are not counted. Planner and prompt move
+                  it together, so compare weeks and models, not absolutes.
   turns/plan      responses per plan.
   ctx_k/turn      input tokens (fresh + read + written) per response, in
                   thousands.
+
+First plan approved, by planning model: plan1%'s approved/presented counts for
+the model that wrote each session's first plan, in the week it was presented.
+baseline sums the last four full weeks; "-" means none. Counts, not
+percentages: a week holds few plans per model. Omitted when there are none.
 
 Where the usd went, % of usd: six shares of usd that sum to 100. re-reads is the
 cost of cache-read tokens. growth is the input and cache-write cost of warm

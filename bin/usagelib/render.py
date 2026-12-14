@@ -13,6 +13,7 @@ from . import ledger, pricing
 
 COST_ROWS = tuple((name, name, True, "{:.1f}") for name in ("re-reads", "growth", "cold idle", "cold bust", "output", "subagents"))
 CHANGE_HEADERS = ("metric", "baseline", "last full", "current")
+PLAN_TABLE_TITLE = "First plan approved, by planning model"
 COSTLIEST_TEXT_COLUMNS = {"start", "project"}
 COLUMN_GAP = "  "
 CONTINUATION = "  "
@@ -251,6 +252,22 @@ def _change_table(rows, weeks, width, first_width, levers=None):
     return render_table([headers, *cells], {1, 2, 3}, width, elastic_last=levers is not None, first_width=first_width)
 
 
+def _plan_cell(rows, model):
+    """approved/presented first plans of the model over rows, "-" when none."""
+    counts = [row["first_plans"].get(model, (0, 0)) for row in rows]
+    presented = sum(count[1] for count in counts)
+    return f"{sum(count[0] for count in counts)}/{presented}" if presented else "-"
+
+
+def _first_plan_cells(rows):
+    """One line per planning model: counts for the baseline weeks summed, last full and current."""
+    full = rows[:-1]
+    columns = (full[-ledger.BASELINE_WEEKS:], full[-1:], rows[-1:])
+    models = sorted({model for row in rows for model in row["first_plans"]})
+    cells = [[pricing.short_model_name(model), *(_plan_cell(weeks, model) for weeks in columns)] for model in models]
+    return [line for line in cells if any(cell != "-" for cell in line[1:])]
+
+
 def render_changes(source, rows, width):
     """Titled (title, table) pairs: outcome metrics, the usd partition, per-model shares."""
     models = sorted({model for r in rows for model in r["model_usd"]})
@@ -260,11 +277,14 @@ def render_changes(source, rows, width):
         (pricing.short_model_name(model), f"{ledger.MODEL_KEY}{model}", True, "{:.1f}") for model in models
     ]
     model_rows = [row for row in model_rows if _has_share(row, weeks)]
-    first_width = max(display_width(row[0]) for row in [*outcome, *COST_ROWS, *model_rows])
+    plan_cells = _first_plan_cells(rows)
+    first_width = max(display_width(row[0]) for row in [*outcome, *COST_ROWS, *model_rows, *plan_cells])
     tables = [
         ("This week vs normal", _change_table(outcome, weeks, width, first_width)),
         ("Where the usd went, % of usd", _change_table(COST_ROWS, weeks, width, first_width, source.levers)),
     ]
+    if plan_cells:
+        tables.insert(1, (PLAN_TABLE_TITLE, render_table([CHANGE_HEADERS, *plan_cells], {1, 2, 3}, width, first_width=first_width)))
     if model_rows:
         tables.append(("Model share, % of usd", _change_table(model_rows, weeks, width, first_width)))
     return tables
