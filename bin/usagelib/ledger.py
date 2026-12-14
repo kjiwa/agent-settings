@@ -12,7 +12,16 @@ WEEK = timedelta(days=7)
 BASELINE_WEEKS = 4
 CHANGE_FLAG = 0.25  # relative move that flags a non-share metric
 SHARE_FLAG_POINTS = 10.0  # point move that flags a share metric
+MIN_FLAG_TURNS = 20  # a week with fewer turns is never flagged
+MIN_FLAG_PLANS = 10  # nor is plan1% in a week with fewer first plans
 MODEL_KEY = "model:"
+SHARED_OUTCOME_ROWS = (
+    ("usd/plan", False, "{:.2f}"),
+    ("turns/plan", False, "{:.1f}"),
+    ("ctx_k/turn", False, "{:.1f}"),
+    ("hit%", True, "{:.1f}"),
+)
+SHARED_LEVERS = {"cold idle": "resume within the cache TTL", "subagents": "narrower subagent prompts"}
 
 
 @dataclass(frozen=True)
@@ -24,6 +33,7 @@ class Activity:
     quota_readings: list
     spend_readings: list  # (fetchedAtMs, dollars or None, enabled)
     cap_lockouts: list  # times a spend cap blocked extra usage
+    first_plans: list = ()  # {"time", "model", "approved"} per session's first presented plan
 
 
 @dataclass(frozen=True)
@@ -129,7 +139,7 @@ def _is_enabled_spend(dollars, enabled):
 def spend_accruals(readings):
     """Return (fetchedAtMs, dollars) per enabled reading: its rise over the previous
     enabled one, or the whole reading when there is none or spend dropped (a monthly
-    reset). The log's first line is only a baseline."""
+    reset). The first reading is only a baseline."""
     accruals = []
     before = None
     for index, (fetched_ms, after, enabled) in enumerate(readings):
@@ -163,8 +173,10 @@ def _new_row(plans):
         "usd_subagent": 0.0,
         "total_input": 0,
         "turn_count": 0,
+        "unpriced_turns": 0,
         "parts": pricing.new_cost_parts(),
         "model_usd": {},
+        "first_plans": {},
     }
 
 
@@ -174,9 +186,11 @@ def _accumulate_turn(row, turn):
     row["cache"] += usage["cache_read_input_tokens"]
     row["total_input"] += pricing.total_input_tokens(usage)
     row["turn_count"] += 1
-    cost = pricing.turn_cost(turn["model"], usage, turn["time"])
-    if cost is None:
+    parts = pricing.cost_parts(turn, turn.get("gap"))
+    if parts is None:
+        row["unpriced_turns"] += 1
         return
+    cost = sum(parts.values())
     row["usd"] += cost
     if pricing.is_premium(turn["model"]):
         row["usd_premium"] += cost
@@ -184,7 +198,7 @@ def _accumulate_turn(row, turn):
     if turn["is_subagent"]:
         row["usd_subagent"] += cost
     else:
-        for part, value in pricing.cost_parts(turn, turn.get("gap")).items():
+        for part, value in parts.items():
             row["parts"][part] += value
 
 
@@ -227,6 +241,14 @@ def _add_turns(bucket, turns):
             _accumulate_turn(row, turn)
 
 
+def _add_first_plans(bucket, first_plans):
+    for plan in first_plans:
+        if (row := bucket(plan["time"])) is not None:
+            counts = row["first_plans"].setdefault(plan["model"], [0, 0])
+            counts[0] += plan["approved"]
+            counts[1] += 1
+
+
 def _add_lockouts(bucket, lockouts):
     for moment, kind in lockouts:
         if (row := bucket(moment)) is not None:
@@ -240,6 +262,7 @@ def _add_utilization(bucket, readings):
 
 
 def build_rows(first_boundary, count, activity, plan_times):
+    compute_gaps(activity.turns)
     rows = [_new_row(None if plan_times is None else 0) for _ in range(count)]
 
     def bucket(moment):
@@ -249,6 +272,7 @@ def build_rows(first_boundary, count, activity, plan_times):
     _add_sessions(bucket, activity.session_starts)
     _add_plans(bucket, plan_times)
     _add_turns(bucket, activity.turns)
+    _add_first_plans(bucket, activity.first_plans)
     _add_lockouts(bucket, activity.lockouts)
     _add_utilization(bucket, activity.quota_readings)
     _accumulate_spend(bucket, activity.spend_readings, activity.cap_lockouts)
@@ -273,10 +297,15 @@ def derive_metrics(row, models=()):
     plans = row["plans"]
     turns = row["turn_count"]
     total_input = row["total_input"]
+    presented = sum(counts[1] for counts in row["first_plans"].values())
+    approved = sum(counts[0] for counts in row["first_plans"].values())
     metrics = {
+        "turns": turns,
+        "first_plans": presented,
         "quota": quota,
         "p/10%": (plans / quota * 10) if quota and plans is not None else None,
         "usd/%": (usd / quota) if quota else None,
+        "plan1%": (approved / presented * 100) if presented else None,
         "usd/plan": (usd / plans) if plans else None,
         "turns/plan": (turns / plans) if plans else None,
         "ctx_k/turn": (total_input / turns / 1000) if turns else None,

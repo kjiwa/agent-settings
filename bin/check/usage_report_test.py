@@ -25,7 +25,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from help_output import assert_help_reflows, assert_usage_fits_in_color, help_text
-from usagelib import antigravity, claude, ledger, pricing, protobuf, render, warn
+from usagelib import antigravity, claude, ledger, pager, pricing, protobuf, render, warn
 
 REPORT = Path(__file__).resolve().parent.parent / "usage-report.py"
 SETTINGS = REPORT.parent.parent / "dot-claude" / "settings.json"
@@ -701,7 +701,8 @@ class UsageReportTests(unittest.TestCase):
         self.assertIn("2026-10-15*", render.render_ledger(claude.SOURCE, [formatted], 140))
 
         # last_full (w1, p/10% = 0.20) must be compared against prior baseline (w0, p/10% = 1.00) and flagged.
-        changes = dict(render.render_changes(claude.SOURCE, rows, 140))["This week vs normal"]
+        with mock.patch.object(ledger, "MIN_FLAG_TURNS", 1):
+            changes = dict(render.render_changes(claude.SOURCE, rows, 140))["This week vs normal"]
         p10_line = next(ln for ln in changes.splitlines() if ln.startswith("p/10%"))
         self.assertIn("0.20!", p10_line)
 
@@ -1090,6 +1091,229 @@ def reset_warnings():
     warn.WARNED.clear()
 
 
+def plan_call(call_id, minute, model="claude-opus-5-5", entry_type="assistant", **extra):
+    block = {"type": "tool_use", "id": call_id, "name": "ExitPlanMode", "input": {"plan": "p"}}
+    entry = {"type": entry_type, "timestamp": f"2026-10-01T10:{minute:02d}:00Z", "message": {"id": f"m{call_id}", "content": [block]}}
+    if model:
+        entry["message"]["model"] = model
+    return json.dumps({**entry, **extra})
+
+
+def plan_result(call_id, minute, is_error=None):
+    block = {"type": "tool_result", "tool_use_id": call_id}
+    if is_error is not None:
+        block["is_error"] = is_error
+    return json.dumps({"type": "user", "timestamp": f"2026-10-01T10:{minute:02d}:00Z", "message": {"content": [block]}})
+
+
+def first_plan_of(lines, name="p1/sess1.jsonl"):
+    (_, _, _, sessions, _), _ = scan_lines([json.dumps({"type": "user", "timestamp": "2026-10-01T09:00:00Z", "cwd": "/a"}), *lines], name)
+    plan = sessions["sess1"].get("first_plan")
+    return plan and {**plan, "time": plan["time"].isoformat()}
+
+
+class AuditFixTests(unittest.TestCase):
+    def test_unpriced_turns_are_counted_and_named_under_the_ledger_when_shown(self):
+        turns = [week_turn(0, "claude-sonnet-5-5"), *(week_turn(1, "mystery-model") for _ in range(3))]
+        reset_warnings()
+        with contextlib.redirect_stderr(io.StringIO()):
+            text = render_section_wide(claude.SOURCE, turns, 3)
+        legend = "turns on unpriced models: 3; usd columns exclude them"
+        self.assertIn(legend, text)
+        lines = text.splitlines()
+        self.assertEqual(lines[lines.index(legend) - 1].split()[0], "2026-10-15*")
+        self.assertNotIn("unpriced", render_section_wide(claude.SOURCE, turns[:1], 3))
+
+    def test_the_unpriced_legend_counts_only_the_weeks_shown(self):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+        turns = [week_turn(0, "mystery-model"), week_turn(1, "claude-sonnet-5-5"), week_turn(2, "claude-sonnet-5-5")]
+        activity = ledger.Activity([], turns, [], {}, [], [], [])
+        rows = ledger.build_rows(w0, 3, activity, [])
+        with mock.patch.dict(os.environ, COLUMNS="200"), contextlib.redirect_stderr(io.StringIO()):
+            text = render.render_section(claude.SOURCE, activity, w0, rows, render.Selection(0, 2, w0))
+        self.assertNotIn("unpriced", text)
+
+    def test_build_rows_computes_the_gaps_that_split_cold_idle_from_cold_bust(self):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+        cold = make_usage(input_tokens=1000, output=100)
+        turns = [
+            {"time": w0 + timedelta(hours=hours), "session_id": "s", "is_subagent": False,
+             "model": "claude-sonnet-5-5", "usage": cold}
+            for hours in (1, 3)
+        ]
+        rows = ledger.build_rows(w0, 1, ledger.Activity([], turns, [], {}, [], [], []), [])
+        self.assertGreater(rows[0]["parts"]["cold idle"], 0)
+        self.assertGreater(rows[0]["parts"]["cold bust"], 0)
+
+    def test_a_session_keeps_its_first_working_directory(self):
+        (_, _, _, sessions, _), _ = scan_lines([
+            json.dumps({"type": "user", "timestamp": "2026-10-01T09:00:00Z", "cwd": "/first"}),
+            json.dumps({"type": "user", "timestamp": "2026-10-01T09:30:00Z", "cwd": "/second"}),
+        ])
+        self.assertEqual(sessions["sess1"]["cwd"], "/first")
+
+    def test_a_costliest_session_without_spend_prints_dashes_like_the_ledger(self):
+        session = {"turns": 1, "cold": 0, "ctx": 10, "usd": 0.0, "usd_premium": 0.0}
+        cells = render._costliest_cells(session, {}, 0.0)
+        self.assertEqual((cells["prem%"], cells["wk%"]), ("-", "-"))
+        self.assertEqual(render._costliest_cells(dict(session, usd=1.0), {}, 0.0)["wk%"], "-")
+
+    def test_extra_counts_the_first_spend_reading_only_as_a_baseline_even_after_lines_without_spend(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "quota-log.jsonl"
+            log.write_text("".join(json.dumps(line) + "\n" for line in [
+                {"fetchedAtMs": 1, "seven_day": {"utilization": 5}},
+                {"fetchedAtMs": 2, "spend": {"used": {"amount_minor": 300}, "enabled": True}},
+                {"fetchedAtMs": 3, "spend": {"used": {"amount_minor": 500}, "enabled": True}},
+            ]), encoding="utf-8")
+            _, spend = claude.load_quota_and_spend_readings(log)
+        self.assertEqual([dollars for _, dollars in ledger.spend_accruals(spend)], [2.0])
+
+
+class OutputFixTests(unittest.TestCase):
+    def ledger_notes(self, activity, weeks=3):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+        rows = ledger.build_rows(w0, weeks, activity, [])
+        with mock.patch.dict(os.environ, COLUMNS="200"):
+            text = render.render_section(claude.SOURCE, activity, w0, rows, render.Selection(0, 0, w0))
+        return text.split("This week vs normal")[0]
+
+    def test_the_ledger_explains_locks_and_quota_only_when_they_occur(self):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+        bare = self.ledger_notes(ledger.Activity([], [week_turn(0, "claude-sonnet-5-5")], [], {}, [], [], []))
+        for note in ("locks is 5h/wk", "quota% over 100"):
+            self.assertNotIn(note, bare)
+        lock = self.ledger_notes(ledger.Activity([], [], [(w0 + timedelta(hours=1), "5h")], {}, [], [], []))
+        self.assertIn("locks is 5h/wk", lock)
+        self.assertNotIn("quota%", lock.split("locks is")[1])
+        ms = [int((w0 + timedelta(hours=h)).timestamp() * 1000) for h in (1, 2, 3)]
+        low = self.ledger_notes(ledger.Activity([], [], [], {}, list(zip(ms, (20, 30, 40))), [], []))
+        self.assertNotIn("quota% over 100", low)
+        high = self.ledger_notes(ledger.Activity([], [], [], {}, list(zip(ms, (60, 10, 90))), [], []))
+        self.assertIn("quota% over 100 sums the peak of each segment across a mid-window reset", high)
+
+    def test_a_thin_week_is_not_flagged(self):
+        def flagged_lines(last_full_turns):
+            turns = [dict(week_turn(w, "claude-sonnet-5-5"), time=week_turn(w, "x")["time"] + timedelta(minutes=n))
+                     for w in range(3) for n in range(25)]
+            turns += [
+                dict(week_turn(3, "claude-sonnet-5-5"), time=week_turn(3, "x")["time"] + timedelta(minutes=n),
+                     usage=make_usage(input_tokens=1000, output=100))
+                for n in range(last_full_turns)
+            ]
+            text = render_section_wide(claude.SOURCE, turns, 5)
+            return [line for line in text.splitlines() if line.startswith("hit%")]
+
+        [thin] = flagged_lines(ledger.MIN_FLAG_TURNS - 1)
+        [thick] = flagged_lines(ledger.MIN_FLAG_TURNS)
+        self.assertNotIn("!", thin)
+        self.assertIn("!", thick)
+
+    def test_help_states_the_flag_minimum(self):
+        self.assertIn(f"fewer than {ledger.MIN_FLAG_TURNS} turns", " ".join(help_text(REPORT, 200).split()))
+
+    def bold(self, **env):
+        base = {"TERM": "xterm"}
+        with mock.patch.dict(os.environ, {**base, **env}), mock.patch.object(render, "sys") as fake_sys:
+            fake_sys.stdout.isatty.return_value = True
+            return render.use_bold()
+
+    def test_an_empty_no_color_does_not_disable_bold(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("PAGER", None)
+            os.environ.pop("NO_COLOR", None)
+            self.assertTrue(self.bold())
+            self.assertTrue(self.bold(NO_COLOR=""))
+            self.assertFalse(self.bold(NO_COLOR="1"))
+
+    def test_a_pager_other_than_less_gets_no_bold_codes(self):
+        text = f"{pager.BOLD}Claude{pager.RESET}\nrow"
+        fed = []
+        with (
+            mock.patch.object(pager, "should_page", return_value=True),
+            mock.patch.object(pager, "_start", return_value=object()),
+            mock.patch.object(pager, "_feed", side_effect=lambda proc, body: fed.append(body)),
+        ):
+            for raw in ("cat", "/usr/bin/less -R"):
+                with mock.patch.dict(os.environ, {"PAGER": raw}):
+                    pager.show(text)
+        self.assertEqual(fed, ["Claude\nrow", text])
+
+
+class FirstPlanTests(unittest.TestCase):
+    def test_an_approved_first_plan_is_attributed_to_its_model_and_time(self):
+        plan = first_plan_of([plan_call("t1", 1), plan_result("t1", 2, is_error=False)])
+        self.assertEqual(plan, {"time": "2026-10-01T10:01:00+00:00", "model": "claude-opus-5-5", "approved": True})
+
+    def test_a_plan_call_without_a_model_is_not_counted(self):
+        self.assertIsNone(first_plan_of([plan_call("t1", 1, model=None), plan_result("t1", 2)]))
+
+    def test_a_result_without_is_error_is_approved(self):
+        self.assertTrue(first_plan_of([plan_call("t1", 1), plan_result("t1", 2)])["approved"])
+
+    def test_a_revised_first_plan_counts_as_not_approved_even_when_a_later_plan_is(self):
+        plan = first_plan_of([
+            plan_call("t1", 1), plan_result("t1", 2, is_error=True),
+            plan_call("t2", 3, model="claude-fable-5-2"), plan_result("t2", 4, is_error=False),
+        ])
+        self.assertEqual((plan["approved"], plan["model"]), (False, "claude-opus-5-5"))
+
+    def test_repeated_ids_in_api_request_blob_entries_are_ignored(self):
+        plan = first_plan_of([
+            plan_call("t1", 0, model=None, entry_type="api-request-blob"),
+            plan_call("t1", 1),
+            plan_result("t1", 2, is_error=False),
+        ])
+        self.assertEqual((plan["time"], plan["model"]), ("2026-10-01T10:01:00+00:00", "claude-opus-5-5"))
+
+    def test_a_session_without_a_plan_has_no_first_plan(self):
+        self.assertIsNone(first_plan_of([assistant_line("m1")]))
+
+    def test_a_plan_without_a_result_is_not_counted(self):
+        self.assertIsNone(first_plan_of([plan_call("t1", 1)]))
+
+    def test_sidechain_entries_are_skipped(self):
+        plan = first_plan_of([plan_call("t0", 0, isSidechain=True), plan_call("t1", 1), plan_result("t1", 2, is_error=False)])
+        self.assertEqual(plan["time"], "2026-10-01T10:01:00+00:00")
+
+    def test_a_subagent_transcript_has_no_first_plan(self):
+        self.assertIsNone(first_plan_of(
+            [plan_call("t1", 1), plan_result("t1", 2, is_error=False)], name="p1/sess1/subagents/agent-1.jsonl"
+        ))
+
+    def test_the_tables_count_approved_over_presented_by_model_and_week(self):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+
+        def plan(week, model, approved):
+            return {"time": w0 + week * ledger.WEEK + timedelta(hours=1), "model": model, "approved": approved}
+
+        plans = [
+            plan(0, "claude-opus-5-5", True), plan(0, "claude-opus-5-5", False), plan(1, "claude-opus-5-5", True),
+            plan(2, "claude-fable-5-2", False), plan(2, "claude-opus-5-5", True), plan(3, "claude-opus-5-5", True),
+        ]
+        activity = ledger.Activity([], [week_turn(week, "claude-opus-5-5") for week in range(4)], [], {}, [], [], [], plans)
+        rows = ledger.build_rows(w0, 4, activity, [])
+        with mock.patch.object(ledger, "MIN_FLAG_TURNS", 1):
+            thin = dict(render.render_changes(claude.SOURCE, rows, 100))["This week vs normal"]
+            with mock.patch.object(ledger, "MIN_FLAG_PLANS", 1):
+                tables = dict(render.render_changes(claude.SOURCE, rows, 100))
+        [unflagged] = [line.split() for line in thin.splitlines() if line.startswith("plan1%")]
+        self.assertEqual(unflagged[1:], ["50.0", "50.0", "100.0"])
+        self.assertEqual(
+            [line.split() for line in tables["First plan approved, by planning model"].splitlines()],
+            [["metric", "baseline", "last", "full", "current"],
+             ["fable-5-2", "0/1", "0/1", "-"],
+             ["opus-5-5", "3/4", "1/1", "1/1"]],
+        )
+        [plan1] = [line.split() for line in tables["This week vs normal"].splitlines() if line.startswith("plan1%")]
+        self.assertEqual(plan1[1:], ["50.0", "50.0!", "100.0!"])
+
+    def test_no_plans_leave_the_table_out_and_antigravity_omits_the_row(self):
+        rows = ledger.build_rows(datetime(2026, 10, 1, tzinfo=UTC), 2, ledger.Activity([], [week_turn(0, "gemini-4-neon")], [], {}, [], [], []), [])
+        self.assertNotIn("First plan approved, by planning model", dict(render.render_changes(antigravity.SOURCE, rows, 100)))
+        self.assertNotIn("plan1%", dict(render.render_changes(antigravity.SOURCE, rows, 100))["This week vs normal"])
+
+
 class HelpTests(unittest.TestCase):
     def test_help_reflows_to_the_terminal_width(self):
         assert_help_reflows(
@@ -1385,7 +1609,7 @@ class ScanCacheTests(unittest.TestCase):
         self.assertEqual(sorted(t["usage"]["output_tokens"] for t in turns), [2, 9])
         self.assertEqual(sorted(t.minute for t, _ in lockouts), [3, 9, 11])
         self.assertEqual([t.minute for t in cap_lockouts], [11])
-        self.assertEqual(sessions["sess1"], {"cwd": "/b", "title": None, "start": starts[0]})
+        self.assertEqual(sessions["sess1"], {"cwd": "/a", "title": None, "start": starts[0]})
         self.assertEqual(sessions["sess2"]["title"], "Second")
         self.assertEqual(len(starts), 2)
 
@@ -1556,7 +1780,12 @@ class NavigationTests(unittest.TestCase):
         result = self.run_report("--weeks", "ten")
         self.assertEqual(result.returncode, 2)
         self.assertIn("whole number", result.stderr)
-        self.assertNotIn("weeks_count", result.stderr)
+        self.assertNotIn("whole_number", result.stderr)
+
+    def test_a_negative_top_is_an_argument_error(self):
+        result = self.run_report("--top", "-1")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--top", result.stderr)
 
     def test_a_week_that_has_not_started_is_an_argument_error(self):
         result = self.run_report("--week", f"{week_start(-1):%Y-%m-%d}")

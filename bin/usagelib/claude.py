@@ -39,6 +39,8 @@ def _merge_sessions(record, is_top, session_id, merged):
         fields["cwd"] = record["cwd"]
     if "title" in record:
         fields["title"] = record["title"]
+    if record["first_plan"] and is_top:
+        fields["first_plan"] = {**record["first_plan"], "time": ledger.parse_time(record["first_plan"]["time"])}
     if record["start"] is not None and is_top:
         fields["start"] = ledger.parse_time(record["start"])
         merged.session_starts.append(fields["start"])
@@ -157,8 +159,9 @@ def load_quota_and_spend_readings(path):
 def load_activity():
     session_starts, turns, lockouts, sessions, cap_lockouts = scan_transcripts(PROJECTS_DIR, SCAN_CACHE)
     quota_readings, spend_readings = load_quota_and_spend_readings(QUOTA_LOG)
+    first_plans = [s["first_plan"] for s in sessions.values() if "first_plan" in s]
     return ledger.Activity(
-        session_starts, turns, lockouts, sessions, quota_readings, spend_readings, cap_lockouts
+        session_starts, turns, lockouts, sessions, quota_readings, spend_readings, cap_lockouts, first_plans
     )
 
 
@@ -183,17 +186,14 @@ SOURCE = ledger.Source(
     outcome_rows=(
         ("p/10%", False, "{:.2f}"),
         ("usd/%", False, "{:.3f}"),
-        ("usd/plan", False, "{:.2f}"),
-        ("turns/plan", False, "{:.1f}"),
-        ("ctx_k/turn", False, "{:.1f}"),
-        ("hit%", True, "{:.1f}"),
+        *ledger.SHARED_OUTCOME_ROWS,
+        ("plan1%", True, "{:.1f}"),
     ),
     costliest_columns=("start", "project", "turns", "cold", "in_M", "prem%", "usd", "wk%"),
     levers={
+        **ledger.SHARED_LEVERS,
         "re-reads": "fewer turns, /clear between tasks",
-        "cold idle": "resume within the cache TTL",
         "cold bust": "compaction, /model switches, mid-session config edits",
-        "subagents": "narrower subagent prompts",
     },
     loader=load_activity,
 )

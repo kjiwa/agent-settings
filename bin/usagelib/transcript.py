@@ -6,6 +6,7 @@ from . import ledger
 
 FIVE_HOUR_LIMIT = "five_hour"
 WEEKLY_LIMIT_PREFIX = "seven_day"  # also per-model limits, such as seven_day_opus
+PLAN_TOOL = "ExitPlanMode"
 
 
 def read_jsonl(path):
@@ -73,6 +74,8 @@ class _FileScan:
     cap_lockouts: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
     session: dict = field(default_factory=dict)
+    first_plan: dict | None = None
+    plan_is_error: bool | None = None
 
     def warn(self, message):
         if message not in self.warnings:
@@ -126,9 +129,39 @@ def _scan_response(entry, fallback_key, when, scan):
 
 def _note_session_fields(entry, session):
     if entry.get("cwd"):
-        session["cwd"] = entry["cwd"]
+        session.setdefault("cwd", entry["cwd"])
     if entry.get("type") == "ai-title":
         session["title"] = entry.get("aiTitle")
+
+
+def _blocks(entry):
+    content = (entry.get("message") or {}).get("content")
+    return [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+
+
+def _note_plan_call(entry, when, scan):
+    """Remember the session's first ExitPlanMode call."""
+    if scan.first_plan is not None:
+        return
+    for block in _blocks(entry):
+        model = entry["message"].get("model")
+        if block.get("type") == "tool_use" and block.get("name") == PLAN_TOOL and isinstance(model, str):
+            scan.first_plan = {"id": block.get("id"), "time": when, "model": model}
+            return
+
+
+def _note_plan_result(entry, scan):
+    """Remember whether the first plan's result is an error (revised or declined)."""
+    for block in _blocks(entry):
+        if block.get("type") == "tool_result" and scan.first_plan and block.get("tool_use_id") == scan.first_plan["id"]:
+            scan.plan_is_error = bool(block.get("is_error"))
+
+
+def _first_plan(scan):
+    """The first plan with its verdict, None when there is no plan or no result."""
+    if scan.first_plan is None or scan.plan_is_error is None:
+        return None
+    return {"time": scan.first_plan["time"].isoformat(), "model": scan.first_plan["model"], "approved": not scan.plan_is_error}
 
 
 def _record(scan, start):
@@ -136,6 +169,7 @@ def _record(scan, start):
         "start": start and start.isoformat(),
         "cwd": scan.session.get("cwd"),
         **({"title": scan.session["title"]} if "title" in scan.session else {}),
+        "first_plan": _first_plan(scan),
         "turns": [
             {"key": key, "time": turn["time"].isoformat(), "model": turn["model"], "usage": turn["usage"]}
             for key, turn in scan.turns_by_key.items()
@@ -158,4 +192,8 @@ def extract_file(path):
         _note_session_fields(entry, scan.session)
         if entry.get("type") == "assistant" and when is not None:
             _scan_response(entry, (str(path), index), when, scan)
+            if not entry.get("isSidechain"):
+                _note_plan_call(entry, when, scan)
+        elif entry.get("type") == "user" and not entry.get("isSidechain"):
+            _note_plan_result(entry, scan)
     return _record(scan, start)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print weekly Claude Code and Antigravity usage ledgers, oldest week first.
 
-Each tool gets its own section: a ledger, three change tables, and the costliest
+Each tool gets its own section: a ledger, change tables, and the costliest
 sessions of one week.
 
 Each row is one Claude weekly quota window: a 7-day UTC span stepped back from
@@ -57,9 +57,9 @@ Ledger columns:
                   spend.used in quota-log.jsonl: each enabled reading's rise
                   over the previous enabled one, a drop counting as a monthly
                   reset. The first enabled reading counts in full unless it is
-                  the log's first line. "+" marks a lower bound: a spend cap
-                  was hit after the week's last enabled reading. "-" with no
-                  enabled readings.
+                  the first reading in the log that carries spend. "+" marks a
+                  lower bound: a spend cap was hit after the week's last
+                  enabled reading. "-" with no enabled readings.
 
 Costliest sessions, one row per session, over the chosen week's turns:
   start           when the session began; "-" when unknown.
@@ -74,13 +74,23 @@ prem% and usd are the ledger's columns over the same turns.
 
 Change tables compare, per metric, `baseline` (the median of the last four full
 weeks), `last full` and `current` (the partial week). "!" marks a value that
-moved from the median of the four weeks before it.
+moved from the median of the four weeks before it, never in a week of fewer than
+20 turns, nor plan1% in a week of fewer than 10 first plans.
 
 This week vs normal. p/10%, usd/% and hit% are the ledger's.
   usd/plan        usd per plan.
   turns/plan      responses per plan.
   ctx_k/turn      input tokens (fresh + read + written) per response, in
                   thousands.
+  plan1%          share of sessions whose first presented plan (ExitPlanMode)
+                  was approved, not revised or declined; Claude only. Sessions
+                  that present no plan are not counted. Planner and prompt move
+                  it together, so compare weeks and models, not absolutes.
+
+First plan approved, by planning model: plan1%'s approved/presented counts for
+the model that wrote each session's first plan, in the week it was presented.
+baseline sums the last four full weeks; "-" means none. Counts, not
+percentages: a week holds few plans per model. Omitted when there are none.
 
 Where the usd went, % of usd: six shares of usd that sum to 100. re-reads is the
 cost of cache-read tokens. growth is the input and cache-write cost of warm
@@ -118,7 +128,7 @@ DEFAULT_WEEKS = 13
 SOURCES = {"claude": claude.SOURCE, "antigravity": antigravity.SOURCE}
 
 
-def weeks_count(value):
+def whole_number(value):
     if not value.isdecimal():
         raise argparse.ArgumentTypeError("must be a whole number, 0 or more")
     return int(value)
@@ -140,9 +150,9 @@ def build_parser():
         default="all",
         help="tool to report on; all omits tools without data",
     )
-    parser.add_argument("--top", type=int, default=5, help="costliest sessions to list for the chosen week (0 hides it)")
+    parser.add_argument("--top", type=whole_number, default=5, help="costliest sessions to list for the chosen week (0 hides it)")
     parser.add_argument(
-        "--weeks", type=weeks_count, default=DEFAULT_WEEKS, help="latest ledger rows to show (0 shows all)"
+        "--weeks", type=whole_number, default=DEFAULT_WEEKS, help="latest ledger rows to show (0 shows all)"
     )
     parser.add_argument(
         "--week",
@@ -190,7 +200,6 @@ def report_source(source, current_reset, selection, plans):
     activity = source.loader()
     if not (activity.turns or activity.session_starts):
         return None
-    ledger.compute_gaps(activity.turns)
     plan_times = None if plans is None else plans.get(source.pentimento_source, [])
     first_boundary, rows = ledger.build_weeks(activity, plan_times, current_reset)
     return render.render_section(source, activity, first_boundary, rows, selection)
