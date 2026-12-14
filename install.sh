@@ -113,6 +113,10 @@ _install_prune_link() {
 
 _install_prune_links() {
   [ -e "$LINKS_MANIFEST" ] || [ -L "$LINKS_MANIFEST" ] || return 0
+  if ! _as_each_table_row "$LINKS_MANIFEST" : 2>/dev/null; then
+    echo "cannot prune links: $LINKS_MANIFEST is unreadable or malformed; fix or remove it and re-run" >&2
+    exit 1
+  fi
   _ipls_current=$(_as_each_table_row "$REPO_DIR/links" _install_print_dest)
   _as_each_table_row "$LINKS_MANIFEST" _install_prune_link "$_ipls_current"
 }

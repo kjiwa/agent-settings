@@ -297,9 +297,9 @@ _cip_check_pruned() {
   if [ ! -L "$1/.dropped/foreign" ] || [ ! -f "$1/.dropped/file" ]; then
     _cip_fail "a path install.sh does not own was removed" "$1"
   fi
-  _ccp_pruned=$(grep '^pruned: ' "$1/install.out" || true)
-  _ccp_want=$(printf 'pruned: %s\npruned: %s' "$1/.dropped/live" "$1/.dropped/dangling")
-  if [ "$_ccp_pruned" != "$_ccp_want" ]; then
+  _cipp_pruned=$(grep '^pruned: ' "$1/install.out" || true)
+  _cipp_want=$(printf 'pruned: %s\npruned: %s' "$1/.dropped/live" "$1/.dropped/dangling")
+  if [ "$_cipp_pruned" != "$_cipp_want" ]; then
     _cip_fail "the pruned lines do not name exactly the two owned links" "$1"
   fi
 }
@@ -323,6 +323,10 @@ _check_install_prune() {
   printf 'lonely\n' >>"$_cip_manifest"
   if HOME="$_cip_dir" "$REPO_DIR/install.sh" >"$_cip_dir/install.out" 2>"$_cip_dir/install.err"; then
     _cip_fail "a malformed manifest did not fail the install" "$_cip_dir"
+  fi
+  if ! grep -q "^cannot prune links: $_cip_manifest " "$_cip_dir/install.err" ||
+    grep -q '^linked: ' "$_cip_dir/install.out"; then
+    _cip_fail "a malformed manifest must stop the install before it links" "$_cip_dir"
   fi
 }
 
