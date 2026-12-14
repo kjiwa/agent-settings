@@ -7,7 +7,7 @@ Every backticked repo path in the README must exist in git-tracked files or
 their ancestor directories, and every tracked file must be covered by a
 backticked token: its own path, an ancestor directory, its basename when no
 other tracked file shares it, or (for skills) its skill directory name. Brace
-groups such as `build/{CLAUDE,AGENTS}.md` expand before matching. A token is
+groups such as `build/{CLAUDE,GEMINI}.md` expand before matching. A token is
 only checked for existence when its first segment is a tracked top-level name,
 and glob tokens are skipped, so a typo in the first segment is not caught.
 
