@@ -29,6 +29,7 @@ at version **2.1.329**. Update per `docs/DERIVATION.md`'s "Re-deriving the capab
 | Idle compaction | in use | 2.1.299, default on. Compacts a 200K+ idle conversation before the cache expires; `idleCompaction: false` disables it. |
 | `/auto-mode-setup` | not evaluated | 2.1.304. Teaches the classifier the environment from recent sessions; what it writes is unverified. |
 | Hook `onFailure: "block"` | declined | 2.1.295. `SessionStart` / `PostToolUse` / `SessionEnd` hooks are advisory or telemetry and must not stall sessions; `guard-github.sh` (`PreToolUse`) already emits explicit `deny` decisions, including for guarded writes when the config table cannot be read. |
+| Skill `paths` frontmatter | declined | Probed at 2.1.337: a skill with `paths` is unlisted until a matching file is read or written, and a match lists it without loading its body. The skills are needed while planning, before any file matches. |
 | Agent tool `effort` parameter | declined | 2.1.292. Subagent frontmatter already pins effort per agent. |
 | Subagent `autoCompactWindow` | not evaluated | 2.1.296. Executor phases can reach 300+ turns. |
 | `claude_code.safety_event` OTel | declined | 2.1.307. No collector; funes recall covers the audit. |

@@ -1,6 +1,6 @@
 ---
 name: prior-plans
-description: Before planning a change to CI, deploys, auth, cost, shared infrastructure, or anything another project may already have decided, search past plans across all projects with pentimento and read the relevant ones.
+description: Searches past plans across all projects with pentimento for decisions that bear on a change. Use before planning any change that reaches beyond one file, such as CI, deploys, auth, cost, infrastructure, tooling, conventions, or anything another project may have decided.
 ---
 
 # Prior plans

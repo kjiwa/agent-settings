@@ -3,9 +3,18 @@
 ## Process
 - Plan first: explore, analyze, and align before writing code. Await explicit approval
   before implementing.
+- Before planning, search prior plans for decisions that bear on the change (`prior-plans`
+  skill).
 - Once a plan is approved, see it through: test, verify, commit, push, deploy, in the
   order that fits. Stop only for destructive actions, unverified breaking changes, or
   scope changes.
+- In a repository under the operator's own account (the owner of `origin` is the login
+  `gh api user --jq .login` prints), seeing a plan through includes merging its pull
+  request once the required checks pass. Under any other owner, stop at the open pull
+  request unless the operator says otherwise in that session.
+- Finish with every checkout the plan touched on its default branch, clean and current,
+  and the branches the plan merged deleted locally and on the remote. Leave other people's
+  branches alone.
 - Before opening a pull request, review the branch diff for bugs and fix what the
   review finds.
 - A plan is not done until it names, for every change, the files touched and the
@@ -55,6 +64,8 @@
 - No speculative abstraction, no singletons, no future-proofing for hypothetical use cases.
 - Config reads as a descriptive snapshot of the real system: flat, concrete, plural sections
   keyed by real names.
+- Derive a value before asking for it to be configured: prefer zero or near-zero
+  configuration. An existing project's conventions win.
 - Follow the target platform's idiom. Other repos are style references, never templates to
   translate.
 - Fix duplication that exists and will drift. Ignore hypothetical duplication.
