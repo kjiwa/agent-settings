@@ -272,6 +272,64 @@ _check_install_basics() {
   _cih_check_links "$_cib_dir"
 }
 
+_cip_fail() {
+  echo "Install prune check failed: $1" >&2
+  cat "$2/install.out" "$2/install.err" >&2
+  exit 1
+}
+
+# Adds four rows that `links` does not hold to the manifest in home $1, with their paths: a
+# link into the checkout, a dangling one, a link pointing elsewhere, and a regular file.
+_cip_seed_dropped() {
+  mkdir -p "$1/.dropped" "$1/outside"
+  ln -s "$REPO_DIR/skills" "$1/.dropped/live"
+  ln -s "$REPO_DIR/build/GONE.md" "$1/.dropped/dangling"
+  ln -s "$1/outside" "$1/.dropped/foreign"
+  printf 'user file\n' >"$1/.dropped/file"
+  printf '%s\n' 'skills .dropped/live' 'build/GONE.md .dropped/dangling' \
+    'skills .dropped/foreign' 'skills .dropped/file' >>"$1/.claude/.agent-settings-links"
+}
+
+_cip_check_pruned() {
+  if [ -L "$1/.dropped/live" ] || [ -L "$1/.dropped/dangling" ]; then
+    _cip_fail "a dropped row's link into the checkout was kept" "$1"
+  fi
+  if [ ! -L "$1/.dropped/foreign" ] || [ ! -f "$1/.dropped/file" ]; then
+    _cip_fail "a path install.sh does not own was removed" "$1"
+  fi
+  _cipp_pruned=$(grep '^pruned: ' "$1/install.out" || true)
+  _cipp_want=$(printf 'pruned: %s\npruned: %s' "$1/.dropped/live" "$1/.dropped/dangling")
+  if [ "$_cipp_pruned" != "$_cipp_want" ]; then
+    _cip_fail "the pruned lines do not name exactly the two owned links" "$1"
+  fi
+}
+
+_check_install_prune() {
+  _cip_dir="$1"
+  _cip_manifest="$_cip_dir/.claude/.agent-settings-links"
+  _run_install "$_cip_dir" "Install prune setup"
+  if ! cmp -s "$REPO_DIR/links" "$_cip_manifest"; then
+    _cip_fail "the first install did not record links" "$_cip_dir"
+  fi
+
+  _cip_seed_dropped "$_cip_dir"
+  _run_install "$_cip_dir" "Install prune check"
+  _cip_check_pruned "$_cip_dir"
+  if ! cmp -s "$REPO_DIR/links" "$_cip_manifest"; then
+    _cip_fail "the manifest still holds dropped rows" "$_cip_dir"
+  fi
+  _cih_check_links "$_cip_dir"
+
+  printf 'lonely\n' >>"$_cip_manifest"
+  if HOME="$_cip_dir" "$REPO_DIR/install.sh" >"$_cip_dir/install.out" 2>"$_cip_dir/install.err"; then
+    _cip_fail "a malformed manifest did not fail the install" "$_cip_dir"
+  fi
+  if ! grep -q "^cannot prune links: $_cip_manifest " "$_cip_dir/install.err" ||
+    grep -q '^linked: ' "$_cip_dir/install.out"; then
+    _cip_fail "a malformed manifest must stop the install before it links" "$_cip_dir"
+  fi
+}
+
 _check_settings_merge() {
   _csm_dir="$1"
   _run_install "$_csm_dir" "Settings merge setup"
@@ -2219,13 +2277,14 @@ _check_install_hermetic() {
   # Every suite reads the config table under its own HOME, never the user's.
   unset XDG_CONFIG_HOME AGENT_PLANS_REMOTE AGENT_SETTINGS_CONFIG_REMOTE
 
-  for _cih_suite in table-rows config-get basics settings preflight mcp hooks antigravity-stop sync-plans sync-settings links plan quota pin-model funes plans-sync guard audit; do
+  for _cih_suite in table-rows config-get basics prune settings preflight mcp hooks antigravity-stop sync-plans sync-settings links plan quota pin-model funes plans-sync guard audit; do
     mkdir -p "$_cih_root/$_cih_suite"
   done
 
   _check_table_rows "$_cih_root/table-rows"
   _check_config_get "$_cih_root/config-get"
   _check_install_basics "$_cih_root/basics"
+  _check_install_prune "$_cih_root/prune"
   _check_settings_merge "$_cih_root/settings"
   _check_settings_mode "$_cih_root/settings"
   _check_preflight "$_cih_root/preflight"

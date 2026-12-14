@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds each harness's rules file from core/working-agreement.md plus its overlay,
 # then symlinks the build output and the per-harness config into place. Idempotent:
-# re-running just regenerates and re-points the links. Never touches
+# re-running just regenerates and re-points the links, and removes the link of a row that has
+# left `links` since the last run (see _install_prune_link). Never touches
 # ~/.claude/settings.local.json or anything else these repos' dotfiles don't own,
 # except ~/.claude/settings.json, which is merged (see _install_settings),
 # ~/.gemini/config/mcp_config.json, where funes is registered for Antigravity, and
@@ -13,6 +14,8 @@ set -eu
 readonly FUNES_BIN="$HOME/.local/bin/funes"
 readonly PENTIMENTO_BIN="$HOME/.local/bin/pentimento"
 readonly PLANS_DIR="${AGENT_PLANS_DIR:-$HOME/.claude/plans}"
+# A copy of `links` as last installed, so a later run can tell which rows have left it.
+readonly LINKS_MANIFEST="$HOME/.claude/.agent-settings-links"
 
 _install_missing_tools() {
   _imt_missing=""
@@ -90,6 +93,39 @@ _install_link() {
   printf 'linked: %s -> %s\n' "$_install_link_full" "$_install_link_src"
 }
 
+_install_print_dest() {
+  _as_link_dest "$HOME" "$2"
+}
+
+# Removes the link made for manifest row "$1 $2" unless $3, the current destinations, lists
+# it. Only a symlink that still points at the row's target in this checkout is removed.
+_install_prune_link() {
+  _ipl_full=$(_as_link_dest "$HOME" "$2")
+  if printf '%s\n' "$3" | grep -qxF -- "$_ipl_full"; then
+    return 0
+  fi
+  [ -L "$_ipl_full" ] || return 0
+  _ipl_points=$(readlink "$_ipl_full")
+  [ "$_ipl_points" = "$REPO_DIR/$1" ] || return 0
+  rm -f "$_ipl_full"
+  printf 'pruned: %s\n' "$_ipl_full"
+}
+
+_install_prune_links() {
+  [ -e "$LINKS_MANIFEST" ] || [ -L "$LINKS_MANIFEST" ] || return 0
+  if ! _as_each_table_row "$LINKS_MANIFEST" : 2>/dev/null; then
+    echo "cannot prune links: $LINKS_MANIFEST is unreadable or malformed; fix or remove it and re-run" >&2
+    exit 1
+  fi
+  _ipls_current=$(_as_each_table_row "$REPO_DIR/links" _install_print_dest)
+  _as_each_table_row "$LINKS_MANIFEST" _install_prune_link "$_ipls_current"
+}
+
+_install_record_links() {
+  cp "$REPO_DIR/links" "$LINKS_MANIFEST.tmp.$$"
+  mv -f "$LINKS_MANIFEST.tmp.$$" "$LINKS_MANIFEST"
+}
+
 _install_build_rules_file() {
   _install_build_overlay="$1"
   _install_build_out="$2"
@@ -111,7 +147,7 @@ _install_cleanup() {
   if [ -r "$REPO_DIR/harnesses" ]; then
     _as_each_table_row "$REPO_DIR/harnesses" _install_remove_build_tmp 2>/dev/null || true
   fi
-  rm -f "$HOME/.claude/settings.json.tmp.$$" \
+  rm -f "$LINKS_MANIFEST.tmp.$$" "$HOME/.claude/settings.json.tmp.$$" \
     "$HOME/.gemini/config/mcp_config.json.tmp.$$" \
     "$HOME/.gemini/config/hooks.json.tmp.$$" 2>/dev/null || true
 }
@@ -232,7 +268,9 @@ main() {
   trap 'exit 143' TERM
 
   _as_each_table_row "$REPO_DIR/harnesses" _install_build_harness
+  _install_prune_links
   _as_each_table_row "$REPO_DIR/links" _install_link
+  _install_record_links
 
   _install_settings
   _install_funes_antigravity_mcp
