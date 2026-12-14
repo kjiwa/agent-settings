@@ -164,6 +164,7 @@ def _new_row(plans):
         "usd_subagent": 0.0,
         "total_input": 0,
         "turn_count": 0,
+        "unpriced_turns": 0,
         "parts": pricing.new_cost_parts(),
         "model_usd": {},
         "first_plans": {},
@@ -178,6 +179,7 @@ def _accumulate_turn(row, turn):
     row["turn_count"] += 1
     cost = pricing.turn_cost(turn["model"], usage, turn["time"])
     if cost is None:
+        row["unpriced_turns"] += 1
         return
     row["usd"] += cost
     if pricing.is_premium(turn["model"]):
@@ -250,6 +252,7 @@ def _add_utilization(bucket, readings):
 
 
 def build_rows(first_boundary, count, activity, plan_times):
+    compute_gaps(activity.turns)
     rows = [_new_row(None if plan_times is None else 0) for _ in range(count)]
 
     def bucket(moment):

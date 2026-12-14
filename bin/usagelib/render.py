@@ -292,17 +292,17 @@ def render_changes(source, rows, width):
 
 def _costliest_cells(session, meta, week_usd):
     start = meta.get("start")
-    premium_pct = (session["usd_premium"] / session["usd"] * 100) if session["usd"] else 0.0
-    wk_pct = (session["usd"] / week_usd * 100) if week_usd else 0.0
+    premium_pct = (session["usd_premium"] / session["usd"] * 100) if session["usd"] else None
+    wk_pct = (session["usd"] / week_usd * 100) if week_usd and session["usd"] else None
     return {
         "start": start.strftime("%Y-%m-%dT%H:%MZ") if start else "-",
         "project": Path(meta.get("cwd", "")).name or "-",
         "turns": str(session["turns"]),
         "cold": str(session["cold"]),
         "in_M": f"{session['ctx'] / 1_000_000:.2f}",
-        "prem%": f"{premium_pct:.1f}",
+        "prem%": fmt_cell(premium_pct, "{:.1f}"),
         "usd": f"{session['usd']:.2f}",
-        "wk%": f"{wk_pct:.1f}",
+        "wk%": fmt_cell(wk_pct, "{:.1f}"),
     }
 
 
@@ -360,7 +360,11 @@ def render_section(source, activity, first_boundary, rows, selection):
     ]
     shown = min(selection.weeks, len(table)) if selection.weeks else len(table)
     title = _ledger_title(source.title, shown, len(table))
-    blocks = [(title, render_ledger(source, table[-shown:], width)), *render_changes(source, rows, width)]
+    unpriced = sum(row["unpriced_turns"] for row in rows[-shown:])
+    ledger_body = render_ledger(source, table[-shown:], width)
+    if unpriced:
+        ledger_body += "\n" + "\n".join(wrap_text(f"? {unpriced} turns on unpriced models; usd columns exclude them", width))
+    blocks = [(title, ledger_body), *render_changes(source, rows, width)]
     if selection.top_n > 0 and (selection.costliest_week or len(rows) >= 2):
         blocks.append(_costliest_block(source, activity, first_boundary, rows, selection))
     return "\n\n".join(f"{heading(title, width)}\n{body}" for title, body in blocks)

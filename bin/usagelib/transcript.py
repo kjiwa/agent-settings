@@ -129,7 +129,7 @@ def _scan_response(entry, fallback_key, when, scan):
 
 def _note_session_fields(entry, session):
     if entry.get("cwd"):
-        session["cwd"] = entry["cwd"]
+        session.setdefault("cwd", entry["cwd"])
     if entry.get("type") == "ai-title":
         session["title"] = entry.get("aiTitle")
 
