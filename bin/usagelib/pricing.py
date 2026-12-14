@@ -108,8 +108,8 @@ def _price_breakdown(model, usage, when):
 
 def turn_cost(model, usage, when=None):
     """USD cost of one turn's usage at time `when`, or None if model isn't priced."""
-    breakdown = _price_breakdown(model, usage, when)
-    return None if breakdown is None else sum(breakdown)
+    parts = cost_parts({"model": model, "usage": usage, "time": when}, None)
+    return None if parts is None else sum(parts.values())
 
 
 def new_cost_parts():
@@ -119,7 +119,7 @@ def new_cost_parts():
 def cost_parts(turn, gap):
     """Partition one turn's usd into re-reads, growth, cold idle, cold bust, output.
 
-    The parts sum to the turn's turn_cost. Warm turns carry
+    The parts sum to the turn's cost; None if its model isn't priced. Warm turns carry
     their write+input cost as growth; cold turns carry it as cold idle (gap over
     five minutes) or cold bust (gap five minutes or under, including no prior
     turn).
@@ -128,7 +128,7 @@ def cost_parts(turn, gap):
     usage = turn["usage"]
     breakdown = _price_breakdown(turn["model"], usage, turn.get("time"))
     if breakdown is None:
-        return parts
+        return None
     read_cost, write_cost, input_cost, output_cost = breakdown
     parts["re-reads"] = read_cost
     parts["output"] = output_cost

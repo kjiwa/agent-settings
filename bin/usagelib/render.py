@@ -262,6 +262,12 @@ def _change_table(rows, weeks, width, first_width, levers=None):
     return render_table([headers, *cells], {1, 2, 3}, width, elastic_last=levers is not None, first_width=first_width)
 
 
+def _model_rows(models, weeks):
+    """Share rows for the models that have a share in some column."""
+    rows = [(pricing.short_model_name(model), f"{ledger.MODEL_KEY}{model}", True, "{:.1f}") for model in models]
+    return [row for row in rows if _has_share(row, weeks)]
+
+
 def _plan_cell(rows, model):
     """approved/presented first plans of the model over rows, "-" when none."""
     counts = [row["first_plans"].get(model, (0, 0)) for row in rows]
@@ -283,10 +289,7 @@ def render_changes(source, rows, width):
     models = sorted({model for r in rows for model in r["model_usd"]})
     weeks = _weeks(rows, models)
     outcome = [(key, key, is_share, fmt) for key, is_share, fmt in source.outcome_rows]
-    model_rows = [
-        (pricing.short_model_name(model), f"{ledger.MODEL_KEY}{model}", True, "{:.1f}") for model in models
-    ]
-    model_rows = [row for row in model_rows if _has_share(row, weeks)]
+    model_rows = _model_rows(models, weeks)
     plan_cells = _first_plan_cells(rows)
     first_width = max(display_width(row[0]) for row in [*outcome, *COST_ROWS, *model_rows, *plan_cells])
     tables = [
@@ -351,9 +354,14 @@ def _ledger_title(title, shown, total):
     return title if shown == total else f"{title}, last {shown} of {total} weeks"
 
 
-def _costliest_block(source, activity, first_boundary, rows, selection):
+def _costliest_week(first_boundary, rows, selection):
+    """(start, row index) of the week the costliest table covers."""
     start = selection.costliest_week or first_boundary + (len(rows) - 2) * ledger.WEEK
-    index = (start - first_boundary) // ledger.WEEK
+    return start, (start - first_boundary) // ledger.WEEK
+
+
+def _costliest_block(source, activity, first_boundary, rows, selection):
+    start, index = _costliest_week(first_boundary, rows, selection)
     week_usd = rows[index]["usd"] if 0 <= index < len(rows) else 0.0
     ranked = rank_costliest(activity.turns, start, selection.top_n)
     partial = " (partial)" if index == len(rows) - 1 else ""
@@ -361,7 +369,7 @@ def _costliest_block(source, activity, first_boundary, rows, selection):
     return title, render_costliest(source, ranked, activity.sessions, week_usd, terminal_width())
 
 
-def _ledger_notes(source, rows, width):
+def _ledger_notes(rows, width):
     """Lines under the ledger explaining what the shown weeks make ambiguous."""
     unpriced = sum(row["unpriced_turns"] for row in rows)
     quotas = [ledger.derive_metrics(row)["quota"] for row in rows]
@@ -376,17 +384,24 @@ def _ledger_notes(source, rows, width):
     return [line for note, shown in notes.items() if shown for line in wrap_text(note, width)]
 
 
-def render_section(source, activity, first_boundary, rows, selection):
-    """One source's ledger, change tables and costliest sessions, under its title."""
-    width = terminal_width()
+def _ledger_block(source, first_boundary, rows, weeks, width):
+    """(title, body) of the ledger's latest `weeks` rows (all when 0) and its notes."""
     table = [
         format_row(source, first_boundary + i * ledger.WEEK, row, i == len(rows) - 1)
         for i, row in enumerate(rows)
     ]
-    shown = min(selection.weeks, len(table)) if selection.weeks else len(table)
-    title = _ledger_title(source.title, shown, len(table))
-    ledger_body = "\n".join([render_ledger(source, table[-shown:], width), *_ledger_notes(source, rows[-shown:], width)])
-    blocks = [(title, ledger_body), *render_changes(source, rows, width)]
+    shown = min(weeks, len(table)) if weeks else len(table)
+    body = [render_ledger(source, table[-shown:], width), *_ledger_notes(rows[-shown:], width)]
+    return _ledger_title(source.title, shown, len(table)), "\n".join(body)
+
+
+def render_section(source, activity, first_boundary, rows, selection):
+    """One source's ledger, change tables and costliest sessions, under its title."""
+    width = terminal_width()
+    blocks = [
+        _ledger_block(source, first_boundary, rows, selection.weeks, width),
+        *render_changes(source, rows, width),
+    ]
     if selection.top_n > 0 and (selection.costliest_week or len(rows) >= 2):
         blocks.append(_costliest_block(source, activity, first_boundary, rows, selection))
     return "\n\n".join(f"{heading(title, width)}\n{body}" for title, body in blocks)

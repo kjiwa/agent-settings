@@ -177,18 +177,12 @@ SOURCE = ledger.Source(
     title="Antigravity",
     pentimento_source="antigravity",
     ledger_columns=("week", "sess", "plans", "out_M", "read_M", "hit%", "usd"),
-    outcome_rows=(
-        ("usd/plan", False, "{:.2f}"),
-        ("turns/plan", False, "{:.1f}"),
-        ("ctx_k/turn", False, "{:.1f}"),
-        ("hit%", True, "{:.1f}"),
-    ),
+    outcome_rows=ledger.SHARED_OUTCOME_ROWS,
     costliest_columns=("start", "project", "turns", "cold", "in_M", "usd", "wk%"),
     levers={
+        **ledger.SHARED_LEVERS,
         "re-reads": "fewer turns, a new conversation between tasks",
-        "cold idle": "resume within the cache TTL",
         "cold bust": "compaction, model switches, mid-session config edits",
-        "subagents": "narrower subagent prompts",
     },
     loader=load_activity,
 )

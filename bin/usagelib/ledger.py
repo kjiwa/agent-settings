@@ -14,6 +14,13 @@ CHANGE_FLAG = 0.25  # relative move that flags a non-share metric
 SHARE_FLAG_POINTS = 10.0  # point move that flags a share metric
 MIN_FLAG_TURNS = 20  # a week with fewer turns is never flagged
 MODEL_KEY = "model:"
+SHARED_OUTCOME_ROWS = (
+    ("usd/plan", False, "{:.2f}"),
+    ("turns/plan", False, "{:.1f}"),
+    ("ctx_k/turn", False, "{:.1f}"),
+    ("hit%", True, "{:.1f}"),
+)
+SHARED_LEVERS = {"cold idle": "resume within the cache TTL", "subagents": "narrower subagent prompts"}
 
 
 @dataclass(frozen=True)
@@ -178,10 +185,11 @@ def _accumulate_turn(row, turn):
     row["cache"] += usage["cache_read_input_tokens"]
     row["total_input"] += pricing.total_input_tokens(usage)
     row["turn_count"] += 1
-    cost = pricing.turn_cost(turn["model"], usage, turn["time"])
-    if cost is None:
+    parts = pricing.cost_parts(turn, turn.get("gap"))
+    if parts is None:
         row["unpriced_turns"] += 1
         return
+    cost = sum(parts.values())
     row["usd"] += cost
     if pricing.is_premium(turn["model"]):
         row["usd_premium"] += cost
@@ -189,7 +197,7 @@ def _accumulate_turn(row, turn):
     if turn["is_subagent"]:
         row["usd_subagent"] += cost
     else:
-        for part, value in pricing.cost_parts(turn, turn.get("gap")).items():
+        for part, value in parts.items():
             row["parts"][part] += value
 
 
