@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import ledger, pricing
+from . import ledger, pager, pricing
 
 COST_ROWS = tuple((name, name, True, "{:.1f}") for name in ("re-reads", "growth", "cold idle", "cold bust", "output", "subagents"))
 CHANGE_HEADERS = ("metric", "baseline", "last full", "current")
@@ -185,7 +185,12 @@ def render_ledger(source, table, width):
 
 
 def use_bold():
-    return sys.stdout.isatty() and os.environ.get("NO_COLOR") is None and os.environ.get("TERM") != "dumb"
+    return (
+        sys.stdout.isatty()
+        and not os.environ.get("NO_COLOR")
+        and os.environ.get("TERM") != "dumb"
+        and pager.passes_bold()
+    )
 
 
 def heading(text, width):
@@ -227,14 +232,19 @@ def _week_values(key, weeks):
     )
 
 
+def _flag(value, baseline, is_share, week):
+    thin = week.get("turns", 0) < ledger.MIN_FLAG_TURNS
+    return "!" if not thin and ledger.flagged(value, baseline, is_share) else ""
+
+
 def _change_cells(row, weeks):
     label, key, is_share, fmt = row
     base, prior_base, last_full, current = _week_values(key, weeks)
     return [
         label,
         fmt_cell(base, fmt),
-        fmt_cell(last_full, fmt) + ("!" if ledger.flagged(last_full, prior_base, is_share) else ""),
-        fmt_cell(current, fmt) + ("!" if ledger.flagged(current, base, is_share) else ""),
+        fmt_cell(last_full, fmt) + _flag(last_full, prior_base, is_share, weeks.last_full),
+        fmt_cell(current, fmt) + _flag(current, base, is_share, weeks.current),
     ]
 
 
@@ -351,6 +361,21 @@ def _costliest_block(source, activity, first_boundary, rows, selection):
     return title, render_costliest(source, ranked, activity.sessions, week_usd, terminal_width())
 
 
+def _ledger_notes(source, rows, width):
+    """Lines under the ledger explaining what the shown weeks make ambiguous."""
+    unpriced = sum(row["unpriced_turns"] for row in rows)
+    quotas = [ledger.derive_metrics(row)["quota"] for row in rows]
+    notes = {
+        f"? {unpriced} turns on unpriced models; usd columns exclude them": unpriced,
+        "locks is 5h/wk, the limit windows hit": any(sum(row["lockouts"].values()) for row in rows),
+        "quota% is a lower bound": any(quota is not None for quota in quotas),
+        "quota% over 100 sums the peak of each segment across a mid-window reset": any(
+            quota is not None and quota > 100 for quota in quotas
+        ),
+    }
+    return [line for note, shown in notes.items() if shown for line in wrap_text(note, width)]
+
+
 def render_section(source, activity, first_boundary, rows, selection):
     """One source's ledger, change tables and costliest sessions, under its title."""
     width = terminal_width()
@@ -360,10 +385,7 @@ def render_section(source, activity, first_boundary, rows, selection):
     ]
     shown = min(selection.weeks, len(table)) if selection.weeks else len(table)
     title = _ledger_title(source.title, shown, len(table))
-    unpriced = sum(row["unpriced_turns"] for row in rows[-shown:])
-    ledger_body = render_ledger(source, table[-shown:], width)
-    if unpriced:
-        ledger_body += "\n" + "\n".join(wrap_text(f"? {unpriced} turns on unpriced models; usd columns exclude them", width))
+    ledger_body = "\n".join([render_ledger(source, table[-shown:], width), *_ledger_notes(source, rows[-shown:], width)])
     blocks = [(title, ledger_body), *render_changes(source, rows, width)]
     if selection.top_n > 0 and (selection.costliest_week or len(rows) >= 2):
         blocks.append(_costliest_block(source, activity, first_boundary, rows, selection))

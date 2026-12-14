@@ -701,7 +701,8 @@ class UsageReportTests(unittest.TestCase):
         self.assertIn("2026-10-15*", render.render_ledger(claude.SOURCE, [formatted], 140))
 
         # last_full (w1, p/10% = 0.20) must be compared against prior baseline (w0, p/10% = 1.00) and flagged.
-        changes = dict(render.render_changes(claude.SOURCE, rows, 140))["This week vs normal"]
+        with mock.patch.object(ledger, "MIN_FLAG_TURNS", 1):
+            changes = dict(render.render_changes(claude.SOURCE, rows, 140))["This week vs normal"]
         p10_line = next(ln for ln in changes.splitlines() if ln.startswith("p/10%"))
         self.assertIn("0.20!", p10_line)
 
@@ -1169,6 +1170,72 @@ class AuditFixTests(unittest.TestCase):
         self.assertEqual([dollars for _, dollars in ledger.spend_accruals(spend)], [2.0])
 
 
+class OutputFixTests(unittest.TestCase):
+    def ledger_notes(self, activity, weeks=3):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+        rows = ledger.build_rows(w0, weeks, activity, [])
+        with mock.patch.dict(os.environ, COLUMNS="200"):
+            text = render.render_section(claude.SOURCE, activity, w0, rows, render.Selection(0, 0, w0))
+        return text.split("This week vs normal")[0]
+
+    def test_the_ledger_explains_locks_and_quota_only_when_they_occur(self):
+        w0 = datetime(2026, 10, 1, tzinfo=UTC)
+        bare = self.ledger_notes(ledger.Activity([], [week_turn(0, "claude-sonnet-5-5")], [], {}, [], [], []))
+        for note in ("locks is 5h/wk", "quota% is a lower bound", "quota% over 100"):
+            self.assertNotIn(note, bare)
+        lock = self.ledger_notes(ledger.Activity([], [], [(w0 + timedelta(hours=1), "5h")], {}, [], [], []))
+        self.assertIn("locks is 5h/wk", lock)
+        self.assertNotIn("quota%", lock.split("locks is")[1])
+        ms = [int((w0 + timedelta(hours=h)).timestamp() * 1000) for h in (1, 2, 3)]
+        low = self.ledger_notes(ledger.Activity([], [], [], {}, list(zip(ms, (20, 30, 40))), [], []))
+        self.assertIn("quota% is a lower bound", low)
+        self.assertNotIn("quota% over 100", low)
+        high = self.ledger_notes(ledger.Activity([], [], [], {}, list(zip(ms, (60, 10, 90))), [], []))
+        self.assertIn("quota% over 100 sums the peak of each segment across a mid-window reset", high)
+
+    def test_a_thin_week_is_not_flagged(self):
+        def flagged_lines(last_full_turns):
+            turns = [dict(week_turn(w, "claude-sonnet-5-5"), time=week_turn(w, "x")["time"] + timedelta(minutes=n))
+                     for w in range(3) for n in range(25)]
+            turns += [
+                dict(week_turn(3, "claude-sonnet-5-5"), time=week_turn(3, "x")["time"] + timedelta(minutes=n),
+                     usage=make_usage(input_tokens=1000, output=100))
+                for n in range(last_full_turns)
+            ]
+            text = render_section_wide(claude.SOURCE, turns, 5)
+            return [line for line in text.splitlines() if line.startswith("hit%")]
+
+        [thin] = flagged_lines(ledger.MIN_FLAG_TURNS - 1)
+        [thick] = flagged_lines(ledger.MIN_FLAG_TURNS)
+        self.assertNotIn("!", thin)
+        self.assertIn("!", thick)
+
+    def test_help_states_the_flag_minimum(self):
+        self.assertIn(f"fewer than {ledger.MIN_FLAG_TURNS} turns", " ".join(help_text(REPORT, 200).split()))
+
+    def bold(self, **env):
+        base = {"TERM": "xterm"}
+        with mock.patch.dict(os.environ, {**base, **env}), mock.patch.object(render, "sys") as fake_sys:
+            fake_sys.stdout.isatty.return_value = True
+            return render.use_bold()
+
+    def test_an_empty_no_color_does_not_disable_bold(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("PAGER", None)
+            os.environ.pop("NO_COLOR", None)
+            self.assertTrue(self.bold())
+            self.assertTrue(self.bold(NO_COLOR=""))
+            self.assertFalse(self.bold(NO_COLOR="1"))
+
+    def test_bold_needs_a_pager_that_passes_it_through(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("NO_COLOR", None)
+            self.assertTrue(self.bold(PAGER="less -R"))
+            self.assertTrue(self.bold(PAGER="/usr/bin/less"))
+            self.assertFalse(self.bold(PAGER="cat"))
+            self.assertFalse(self.bold(PAGER="more"))
+
+
 class FirstPlanTests(unittest.TestCase):
     def test_an_approved_first_plan_is_attributed_to_its_model_and_time(self):
         plan = first_plan_of([plan_call("t1", 1), plan_result("t1", 2, is_error=False)])
@@ -1219,7 +1286,8 @@ class FirstPlanTests(unittest.TestCase):
         ]
         activity = ledger.Activity([], [week_turn(week, "claude-opus-5-5") for week in range(4)], [], {}, [], [], [], plans)
         rows = ledger.build_rows(w0, 4, activity, [])
-        tables = dict(render.render_changes(claude.SOURCE, rows, 100))
+        with mock.patch.object(ledger, "MIN_FLAG_TURNS", 1):
+            tables = dict(render.render_changes(claude.SOURCE, rows, 100))
         self.assertEqual(
             [line.split() for line in tables["First plan approved, by planning model"].splitlines()],
             [["metric", "baseline", "last", "full", "current"],

@@ -180,39 +180,30 @@ outcome, so it leaves an earlier error standing; having no config checkout is on
 ## Measuring usage
 
 `bin/usage-report.py` prints a section per tool, Claude Code and Antigravity: one row per
-week, oldest first, then three this-week-vs-normal change tables and the costliest sessions of
+week, oldest first, then this-week-vs-normal change tables and the costliest sessions of
 one week. Weeks follow the Claude weekly quota window. `--harness claude` or
 `--harness antigravity` limits the report to one tool. `bin/usage-report.py --help` defines the
-flags, the columns, and how to read them, including why `quota%` and `extra` are lower bounds.
+flags, the columns, and how to read them.
 
 A sandboxed run reads the report's transcript cache but cannot update it, and says so on stderr.
 
 Claude quota readings come from `~/.claude/quota-log.jsonl`, appended by
 `dot-claude/hooks/log-quota.sh` from the undocumented `cachedUsageUtilization` in
 `~/.claude.json`. The hook runs on `Stop`, `StopFailure`, and `SessionEnd`, and logs each cache
-refresh once. It also logs the extra-usage `spend`, which feeds the `extra` column. Weeks with no
-readings show `-`, as does the plans column when `pentimento` cannot be read. The report skips
-unreadable transcripts, databases, and log records, warning on stderr. Transcripts and plans back
-the other Claude columns, so `cleanupPeriodDays: 3650` keeps them for a decade; the default of 30
-deletes both. Antigravity
-columns come from its conversation databases under `~/.gemini` and plans. Antigravity has no
-retention setting and can lose conversations, so its plans are archived (see "Plan and
-memory sync").
-
-`usd` is API list-price-equivalent cost, computed from local token counts — no billing API
-involved. It stands in for quota% as a finer-grained, per-turn and per-session cost signal;
-`usd/%` in the change table tests whether that stand-in still tracks quota, since the report has
-no way to confirm the proportionality holds.
+refresh once. It also logs the extra-usage `spend`, which feeds the `extra` column. Transcripts
+and plans back the other Claude columns, so `cleanupPeriodDays: 3650` keeps them for a decade;
+the default of 30 deletes both. Antigravity columns come from its conversation databases under
+`~/.gemini` and plans. Antigravity has no retention setting and can lose conversations, so its
+plans are archived (see "Plan and memory sync").
 
 ### What a turn costs
 
-Every Claude turn re-reads its entire prior context at 0.05x to 0.1x the input token price. A
-turn whose cache has expired (or was never written) instead rewrites that context: 1.25x input
-price under the 5-minute cache TTL, or 2x under the 1-hour TTL, which is 12.5x to 40x what a
-warm re-read costs for the same tokens (see `PRICES` in `bin/usagelib/pricing.py`). Even so,
-warm re-reads are a large share of total cost, because a session runs many turns and each one
-re-reads the full context. The levers are turns per plan and context size, not idle gaps between
-turns — the report shows current percentages live rather than hardcoding them, since they drift.
+A turn that reads its prior context from cache pays the cache-read price; one whose cache has
+expired or was never written pays the cache-write price instead, several times higher (see
+`PRICES` in `bin/usagelib/pricing.py`, where the ratios differ by model). Warm re-reads are
+still a large share of total cost, because a session runs many turns and each one re-reads the
+full context. The levers are turns per plan and context size, not idle gaps between turns; the
+report shows current percentages live rather than hardcoding them, since they drift.
 
 ### Related tools
 

@@ -7,19 +7,16 @@ Reproducible re-run of the weekly token/quota accounting audit. Complements
 `usage-audit.md` (rules and mechanisms via `funes`) — this one is raw accounting,
 no `funes` dependency.
 
-1. Read `~/.claude.json` for the current quota limits, utilization, and reset
-   timestamp.
-2. Parse deduplicated assistant turns and subagent JSONL records in
-   `~/.claude/projects` since the last reset timestamp from step 1. Deduplicate
-   streaming snapshots and intermediate tool-event chunks — count each turn once.
-3. Report:
-   - Current quota utilization and remaining runway against the reset date.
-   - Token breakdown: output tokens (including thinking tokens as a sub-count),
-     uncached input tokens, cache read tokens, and cache creation tokens. Report
-     cache read volume separately from output tokens — it dominates total
-     processed volume and inflates the headline figure if merged in.
-   - Breakdown by model, by repository, and by main session vs. subagent.
-   - Top sessions by peak context size and by turn count, to surface context
-     ballooning.
+1. Run `bin/usage-report.py --harness claude --weeks 2 --no-pager`. Its ledger,
+   change tables and costliest sessions are the accounting: quota%, output and
+   cache-read volume, usd by model, cold and re-read shares. `--help` defines
+   every column. Do not recompute them.
+2. Add what the report lacks, from the deduplicated assistant turns in
+   `~/.claude/projects` for the current window, which began one week before
+   `seven_day.resets_at` in `~/.claude.json` (that field is the next reset):
+   - Usage by repository, from each session's working directory.
+   - Top sessions by peak context size, to surface context ballooning.
+3. Report the runway: current quota utilization against the reset date, from
+   `~/.claude.json`.
 4. Recommendations go in a separate, clearly-labeled section, since they depend
    on judgment this audit doesn't automate — do not fold them into the numbers.

@@ -12,6 +12,7 @@ WEEK = timedelta(days=7)
 BASELINE_WEEKS = 4
 CHANGE_FLAG = 0.25  # relative move that flags a non-share metric
 SHARE_FLAG_POINTS = 10.0  # point move that flags a share metric
+MIN_FLAG_TURNS = 20  # a week with fewer turns is never flagged
 MODEL_KEY = "model:"
 
 
@@ -290,6 +291,7 @@ def derive_metrics(row, models=()):
     presented = sum(counts[1] for counts in row["first_plans"].values())
     approved = sum(counts[0] for counts in row["first_plans"].values())
     metrics = {
+        "turns": turns,
         "quota": quota,
         "p/10%": (plans / quota * 10) if quota and plans is not None else None,
         "usd/%": (usd / quota) if quota else None,

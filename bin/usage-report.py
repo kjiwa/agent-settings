@@ -74,7 +74,8 @@ prem% and usd are the ledger's columns over the same turns.
 
 Change tables compare, per metric, `baseline` (the median of the last four full
 weeks), `last full` and `current` (the partial week). "!" marks a value that
-moved from the median of the four weeks before it.
+moved from the median of the four weeks before it, never in a week of fewer than
+20 turns.
 
 This week vs normal. p/10%, usd/% and hit% are the ledger's.
   usd/plan        usd per plan.

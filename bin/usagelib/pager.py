@@ -25,10 +25,20 @@ def command():
         return None
 
 
+def _is_less(argv):
+    return os.path.basename(argv[0]) == "less"
+
+
+def passes_bold():
+    """True when the report is printed directly or paged by less, which shows bold with -R."""
+    argv = command()
+    return argv is None or _is_less(argv)
+
+
 def _environment(argv):
     """LESS=FRX for less unless the operator set LESS: -R keeps bold, -F exits on one screen, -X leaves the text on screen."""
     env = dict(os.environ)
-    if os.path.basename(argv[0]) == "less":
+    if _is_less(argv):
         env.setdefault("LESS", LESS_DEFAULT)
     return env
 
