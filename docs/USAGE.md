@@ -1,6 +1,6 @@
 # Operator guide: model selection, quota efficiency, and prompting
 
-Guidance for driving coding agents (Claude Code, Cline, Antigravity) to maximize output
+Guidance for driving coding agents (Claude Code, Antigravity) to maximize output
 quality while extending usage quota.
 
 ## Model selection and effort levels

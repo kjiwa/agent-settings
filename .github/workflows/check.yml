@@ -38,8 +38,6 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pip install -r requirements.txt
       - run: npm ci
-      # Without this, node_modules/.bin/cline is missing after npm ci.
-      - run: npm rebuild
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
@@ -51,4 +49,3 @@ jobs:
       - run: bin/check.sh
         env:
           CLAUDE_BIN: ${{ github.workspace }}/node_modules/.bin/claude
-          CLINE_BIN: ${{ github.workspace }}/node_modules/.bin/cline

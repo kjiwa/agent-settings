@@ -5,20 +5,6 @@
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.337",
     "@axe-core/playwright": "4.14.1",
-    "cline": "3.0.76",
     "playwright": "1.65.2"
-  },
-  "overrides": {
-    "@opentelemetry/core": "^2.12.1",
-    "@langfuse/vercel-ai-sdk": {
-      "@ai-sdk/provider-utils": "^5.0.72"
-    },
-    "dify-ai-provider": {
-      "undici": "^6.29.1",
-      "zod": "^4.6.7"
-    },
-    "@opencode-ai/sdk": {
-      "cross-spawn": "^7.1.0"
-    }
   }
 }

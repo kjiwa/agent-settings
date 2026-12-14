@@ -7,10 +7,6 @@ less, and over-specifying it dilutes the rules that do matter.
 
 ## Where the corpora live
 - Claude Code: `~/.claude/projects/`, one directory per working directory.
-- Cline: `~/.cline/data/sessions/*/*.json` for metadata (model, cost, status, title),
-  `*.messages.json` for the transcript. Messages carry base64-encoded screenshots
-  inline — read metadata and text content, not whole files, or a handful of sessions
-  will exhaust the context budget.
 - Antigravity: `~/.gemini/antigravity/`.
 
 ## What the output is
@@ -24,9 +20,9 @@ it again in that harness's overlay is redundant — check the harness's own syst
 prompt before adding a rule to compensate for a gap it doesn't have.
 
 ## Confirming a rules file actually loads
-Grepping a persisted transcript for the rule's text proves nothing — Cline's
-persisted `system_prompt` is the harness's base prompt, not the injected rules, so
-injected content never appears there even when it was delivered. The only reliable
+Grepping a persisted transcript for the rule's text proves nothing — a harness may
+persist only its base prompt, not the injected rules, so injected content never appears
+there even when it was delivered. The only reliable
 check is a canary: put a distinctive, harmless instruction in the rules file (a code
 phrase to answer with, say), ask for it in a fresh task unrelated to any repo, and
 read the resulting session's message sequence. A reply with **no preceding tool call**
@@ -53,10 +49,9 @@ Shell and UX principles stay in core; skills carry procedure.
 Skills (`skills/<name>/SKILL.md`) accept the frontmatter fields listed in
 `bin/check/frontmatter.py`'s `ALLOWED_KEYS["skill"]` -- sourced from Claude Code's documented skill
 schema and applied here as the strictest common denominator across harnesses (unverified
-for Cline and Antigravity beyond `name` and `description`). `description` and `name` are
-both required; `name` must equal the skill's directory name -- Cline documents `name` as
-required and directory-matching, Claude Code merely defaults it, so this repo satisfies
-the strictest harness.
+for Antigravity beyond `name` and `description`). `description` and `name` are
+both required; `name` must equal the skill's directory name -- Claude Code merely defaults
+it, and the check keeps the two from drifting.
 
 - `paths:` scopes a skill to matching files and removes it from the skill listing —
   and, observed, from slash autocomplete — in sessions where nothing has matched yet.

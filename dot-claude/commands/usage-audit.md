@@ -7,10 +7,9 @@ Run the DERIVATION.md re-derivation workflow (see `docs/DERIVATION.md`) against 
 instead of reading raw transcripts. Manual monthly cadence — this is a judgment
 review, not something to automate further.
 
-1. Ensure `trufflehog` is installed, then refresh the Cline bridge, both per
-   `docs/FUNES.md`. Then `funes index --harness claude --yes` to drain the Claude Code backfill.
-   Plan mode blocks the writes, so skip the refresh there; the `funes status` pending count
-   decides whether the audit can proceed.
+1. Ensure `trufflehog` is installed per `docs/FUNES.md`, then `funes index --harness claude --yes`
+   to drain the Claude Code backfill. Plan mode blocks the write, so skip it there; the
+   `funes status` pending count decides whether the audit can proceed.
 2. `funes sessions --since <date of the last audit>` to enumerate the window. Ask the
    user for the date if it isn't already known from the last run.
 3. `funes recall` once per failure pattern: rework, ignored rules, redundant

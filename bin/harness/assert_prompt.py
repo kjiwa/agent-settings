@@ -6,8 +6,7 @@ Usage: assert_prompt.py <capture-file> <prompt> <check> [check...]
 Required checks run against the captured request whose body contains <prompt>,
 the turn prompt the harness sent. Every string value in that body (system,
 messages, tools) is searched: Claude Code's SessionStart hook output and
-slash-command bodies land in `messages`, and Cline's registered skill names land
-in the `skills` tool's description. Prints every failed check before exiting
+slash-command bodies land in `messages`. Prints every failed check before exiting
 non-zero, so one run shows all misses.
 
 Prefix a check with `!` to assert it is absent from every captured request (the

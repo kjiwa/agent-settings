@@ -5,7 +5,7 @@ at version **2.1.329**. Update per `docs/DERIVATION.md`'s "Re-deriving the capab
 
 | Mechanism | Status | Note |
 |---|---|---|
-| `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` rules files | in use | Built by `install.sh` from `core/working-agreement.md` + per-harness overlay. |
+| `CLAUDE.md` / `GEMINI.md` rules files | in use | Built by `install.sh` from `core/working-agreement.md` + per-harness overlay. |
 | Settings overlays (`overlays/*.md`) | in use | Per-harness deltas on top of core. |
 | Subagents (`executor`, `investigator`, `reviewer`, `Explore`) | in use | `dot-claude/agents/*.md`. |
 | Slash commands | in use | `dot-claude/commands/plans.md`, `quota-audit.md`, `usage-audit.md`. |
@@ -17,7 +17,7 @@ at version **2.1.329**. Update per `docs/DERIVATION.md`'s "Re-deriving the capab
 | `modelSettings` effort tiers | in use | Per-model `effortLevel` defaults in `dot-claude/settings.json`, keyed by canonical model name; re-key on each model release (Sonnet 5.5, 2.1.284). |
 | `env.ANTHROPIC_MODEL` | in use | `opusplan` in `dot-claude/settings.json`; outranks the `model` key that `/model` saves, and `--model` outranks it (2.1.337). `pin-model.sh` restores that key, which the VS Code model chip follows. |
 | `cleanupPeriodDays` | in use | `3650` in `dot-claude/settings.json`; see `docs/USAGE.md` "Measuring usage". |
-| Skills (`skills/`) | in use | See `skills/` — verified loading in Claude Code and Cline (`bin/harness/`). `~/.gemini/GEMINI.md` is verified loading in Antigravity; `~/.gemini/antigravity/skills` is unverified pending one manual check in the Antigravity IDE. claude.ai skill sync is declined (`syncClaudeAiSkills: false`). |
+| Skills (`skills/`) | in use | See `skills/` — verified loading in Claude Code (`bin/harness/`). `~/.gemini/GEMINI.md` is verified loading in Antigravity; `~/.gemini/antigravity/skills` is unverified pending one manual check in the Antigravity IDE. claude.ai skill sync is declined (`syncClaudeAiSkills: false`). |
 | Plugins | in use (funes only) | `funes@huggingface`, installed by `funes add claude`; it records itself in `~/.claude/settings.json`, which `install.sh` merges rather than links, so the repo never carries it. `syncClaudeAiPlugins: false` (2.1.275) blocks claude.ai-enabled plugins. |
 | `maxEffortLevel` | in use | 2.1.267. Per-model Sonnet 5.5 cap; the only way to split `opusplan` effort between Opus plan turns and Sonnet turns. |
 | Subagent `omitClaudeMd` | in use | 2.1.271. `Explore` only; `executor`, `investigator` and `reviewer` depend on the working agreement. |
