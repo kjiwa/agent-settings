@@ -231,9 +231,15 @@ def _week_values(key, weeks):
     )
 
 
-def _flag(value, baseline, is_share, week):
-    thin = week.get("turns", 0) < ledger.MIN_FLAG_TURNS
-    return "!" if not thin and ledger.flagged(value, baseline, is_share) else ""
+def _is_thin(key, week):
+    """True when the week is too small a sample to flag the metric."""
+    if week.get("turns", 0) < ledger.MIN_FLAG_TURNS:
+        return True
+    return key == "plan1%" and week.get("first_plans", 0) < ledger.MIN_FLAG_PLANS
+
+
+def _flag(value, baseline, is_share, key, week):
+    return "!" if not _is_thin(key, week) and ledger.flagged(value, baseline, is_share) else ""
 
 
 def _change_cells(row, weeks):
@@ -242,8 +248,8 @@ def _change_cells(row, weeks):
     return [
         label,
         fmt_cell(base, fmt),
-        fmt_cell(last_full, fmt) + _flag(last_full, prior_base, is_share, weeks.last_full),
-        fmt_cell(current, fmt) + _flag(current, base, is_share, weeks.current),
+        fmt_cell(last_full, fmt) + _flag(last_full, prior_base, is_share, key, weeks.last_full),
+        fmt_cell(current, fmt) + _flag(current, base, is_share, key, weeks.current),
     ]
 
 
@@ -373,9 +379,8 @@ def _ledger_notes(rows, width):
     unpriced = sum(row["unpriced_turns"] for row in rows)
     quotas = [ledger.derive_metrics(row)["quota"] for row in rows]
     notes = {
-        f"? {unpriced} turns on unpriced models; usd columns exclude them": unpriced,
+        f"turns on unpriced models: {unpriced}; usd columns exclude them": unpriced,
         "locks is 5h/wk, the limit windows hit": any(sum(row["lockouts"].values()) for row in rows),
-        "quota% is a lower bound": any(quota is not None for quota in quotas),
         "quota% over 100 sums the peak of each segment across a mid-window reset": any(
             quota is not None and quota > 100 for quota in quotas
         ),

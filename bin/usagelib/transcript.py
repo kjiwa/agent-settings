@@ -144,8 +144,9 @@ def _note_plan_call(entry, when, scan):
     if scan.first_plan is not None:
         return
     for block in _blocks(entry):
-        if block.get("type") == "tool_use" and block.get("name") == PLAN_TOOL:
-            scan.first_plan = {"id": block.get("id"), "time": when, "model": entry["message"].get("model")}
+        model = entry["message"].get("model")
+        if block.get("type") == "tool_use" and block.get("name") == PLAN_TOOL and isinstance(model, str):
+            scan.first_plan = {"id": block.get("id"), "time": when, "model": model}
             return
 
 

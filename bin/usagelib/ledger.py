@@ -13,6 +13,7 @@ BASELINE_WEEKS = 4
 CHANGE_FLAG = 0.25  # relative move that flags a non-share metric
 SHARE_FLAG_POINTS = 10.0  # point move that flags a share metric
 MIN_FLAG_TURNS = 20  # a week with fewer turns is never flagged
+MIN_FLAG_PLANS = 10  # nor is plan1% in a week with fewer first plans
 MODEL_KEY = "model:"
 SHARED_OUTCOME_ROWS = (
     ("usd/plan", False, "{:.2f}"),
@@ -138,7 +139,7 @@ def _is_enabled_spend(dollars, enabled):
 def spend_accruals(readings):
     """Return (fetchedAtMs, dollars) per enabled reading: its rise over the previous
     enabled one, or the whole reading when there is none or spend dropped (a monthly
-    reset). The log's first line is only a baseline."""
+    reset). The first reading is only a baseline."""
     accruals = []
     before = None
     for index, (fetched_ms, after, enabled) in enumerate(readings):
@@ -300,6 +301,7 @@ def derive_metrics(row, models=()):
     approved = sum(counts[0] for counts in row["first_plans"].values())
     metrics = {
         "turns": turns,
+        "first_plans": presented,
         "quota": quota,
         "p/10%": (plans / quota * 10) if quota and plans is not None else None,
         "usd/%": (usd / quota) if quota else None,

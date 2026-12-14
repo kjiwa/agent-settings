@@ -1118,7 +1118,7 @@ class AuditFixTests(unittest.TestCase):
         reset_warnings()
         with contextlib.redirect_stderr(io.StringIO()):
             text = render_section_wide(claude.SOURCE, turns, 3)
-        legend = "? 3 turns on unpriced models; usd columns exclude them"
+        legend = "turns on unpriced models: 3; usd columns exclude them"
         self.assertIn(legend, text)
         lines = text.splitlines()
         self.assertEqual(lines[lines.index(legend) - 1].split()[0], "2026-10-15*")
@@ -1181,14 +1181,13 @@ class OutputFixTests(unittest.TestCase):
     def test_the_ledger_explains_locks_and_quota_only_when_they_occur(self):
         w0 = datetime(2026, 10, 1, tzinfo=UTC)
         bare = self.ledger_notes(ledger.Activity([], [week_turn(0, "claude-sonnet-5-5")], [], {}, [], [], []))
-        for note in ("locks is 5h/wk", "quota% is a lower bound", "quota% over 100"):
+        for note in ("locks is 5h/wk", "quota% over 100"):
             self.assertNotIn(note, bare)
         lock = self.ledger_notes(ledger.Activity([], [], [(w0 + timedelta(hours=1), "5h")], {}, [], [], []))
         self.assertIn("locks is 5h/wk", lock)
         self.assertNotIn("quota%", lock.split("locks is")[1])
         ms = [int((w0 + timedelta(hours=h)).timestamp() * 1000) for h in (1, 2, 3)]
         low = self.ledger_notes(ledger.Activity([], [], [], {}, list(zip(ms, (20, 30, 40))), [], []))
-        self.assertIn("quota% is a lower bound", low)
         self.assertNotIn("quota% over 100", low)
         high = self.ledger_notes(ledger.Activity([], [], [], {}, list(zip(ms, (60, 10, 90))), [], []))
         self.assertIn("quota% over 100 sums the peak of each segment across a mid-window reset", high)
@@ -1246,6 +1245,9 @@ class FirstPlanTests(unittest.TestCase):
         plan = first_plan_of([plan_call("t1", 1), plan_result("t1", 2, is_error=False)])
         self.assertEqual(plan, {"time": "2026-10-01T10:01:00+00:00", "model": "claude-opus-5-5", "approved": True})
 
+    def test_a_plan_call_without_a_model_is_not_counted(self):
+        self.assertIsNone(first_plan_of([plan_call("t1", 1, model=None), plan_result("t1", 2)]))
+
     def test_a_result_without_is_error_is_approved(self):
         self.assertTrue(first_plan_of([plan_call("t1", 1), plan_result("t1", 2)])["approved"])
 
@@ -1292,7 +1294,11 @@ class FirstPlanTests(unittest.TestCase):
         activity = ledger.Activity([], [week_turn(week, "claude-opus-5-5") for week in range(4)], [], {}, [], [], [], plans)
         rows = ledger.build_rows(w0, 4, activity, [])
         with mock.patch.object(ledger, "MIN_FLAG_TURNS", 1):
-            tables = dict(render.render_changes(claude.SOURCE, rows, 100))
+            thin = dict(render.render_changes(claude.SOURCE, rows, 100))["This week vs normal"]
+            with mock.patch.object(ledger, "MIN_FLAG_PLANS", 1):
+                tables = dict(render.render_changes(claude.SOURCE, rows, 100))
+        [unflagged] = [line.split() for line in thin.splitlines() if line.startswith("plan1%")]
+        self.assertEqual(unflagged[1:], ["50.0", "50.0", "100.0"])
         self.assertEqual(
             [line.split() for line in tables["First plan approved, by planning model"].splitlines()],
             [["metric", "baseline", "last", "full", "current"],

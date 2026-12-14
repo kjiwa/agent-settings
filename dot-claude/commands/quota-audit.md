@@ -12,8 +12,8 @@ no `funes` dependency.
    cache-read volume, usd by model, cold and re-read shares. `--help` defines
    every column. Do not recompute them.
 2. Add what the report lacks, from the deduplicated assistant turns in
-   `~/.claude/projects` for the current window, which began one week before
-   `seven_day.resets_at` in `~/.claude.json` (that field is the next reset):
+   `~/.claude/projects` for the current window, which starts on the date in the
+   ledger's last `week` cell:
    - Usage by repository, from each session's working directory.
    - Top sessions by peak context size, to surface context ballooning.
 3. Report the runway: current quota utilization against the reset date, from
