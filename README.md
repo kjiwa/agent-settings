@@ -158,7 +158,7 @@ weights that decides how much of its capability is realized.
   tokens, and cost, plus Claude's lockouts and quota; this-week-vs-normal change tables and the
   costliest sessions of a chosen week. `--help` explains how to read it.
   `dot-claude/hooks/log-quota.sh`, the quota-logging hook, appends the quota readings.
-- `docs/USAGE.md` — operator manual: model and effort selection, prompt structuring for quota efficiency,
+- `docs/USAGE.md` — operator manual: model and effort selection, what a prompt carries,
   session resumption, and local tooling.
 
 ## What's deliberately not here

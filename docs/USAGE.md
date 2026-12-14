@@ -40,11 +40,12 @@ top-level `effortLevel` in user settings. Fable 5.2 requires Claude Code
 ## Prompt phrasing
 
 A prompt carries what only the operator knows about this task. Standing text belongs in
-`core/working-agreement.md`, a skill, or a hook, where the per-model prompt audit
-(`audited-models`) reaches it. Typed by hand it drifts, and it tells the agent nothing new.
+the instructions (`core/working-agreement.md`, an overlay, a skill), which get a prompt
+audit per model (`audited-models`), or in a hook when it must happen every time.
 
 ### What a prompt carries
 - The goal, and why it matters.
+- The files to change and the reference to follow, when known.
 - What done looks like: a command that passes or an outcome to observe.
 - Facts about this task: live credentials, production authority, leave for drive-by fixes.
 - Decisions already made, and what was tried.

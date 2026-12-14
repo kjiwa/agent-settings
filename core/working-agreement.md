@@ -10,11 +10,13 @@
   scope changes.
 - In a repository under the operator's own account (the owner of `origin` is the login
   `gh api user --jq .login` prints), seeing a plan through includes merging its pull
-  request once the required checks pass. Under any other owner, stop at the open pull
-  request unless the operator says otherwise in that session.
-- Finish with every checkout the plan touched on its default branch, clean and current,
-  and the branches the plan merged deleted locally and on the remote. Leave other people's
-  branches alone.
+  request once every check on its head commit has passed or, where the repository runs
+  none, once the plan's own verification has. Under any other owner, stop at the open
+  pull request unless the operator says otherwise in that session.
+- Finish with every checkout the plan touched on its default branch and current, nothing
+  of the plan's left uncommitted, and the branches it merged deleted locally and on the
+  remote. Leave uncommitted work, branches, and worktrees the plan did not create, and
+  report them.
 - Before opening a pull request, review the branch diff for bugs and fix what the
   review finds.
 - A plan is not done until it names, for every change, the files touched and the
