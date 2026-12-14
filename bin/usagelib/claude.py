@@ -186,8 +186,8 @@ SOURCE = ledger.Source(
     outcome_rows=(
         ("p/10%", False, "{:.2f}"),
         ("usd/%", False, "{:.3f}"),
-        ("plan1%", True, "{:.1f}"),
         *ledger.SHARED_OUTCOME_ROWS,
+        ("plan1%", True, "{:.1f}"),
     ),
     costliest_columns=("start", "project", "turns", "cold", "in_M", "prem%", "usd", "wk%"),
     levers={

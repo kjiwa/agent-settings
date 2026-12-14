@@ -79,13 +79,13 @@ moved from the median of the four weeks before it, never in a week of fewer than
 
 This week vs normal. p/10%, usd/% and hit% are the ledger's.
   usd/plan        usd per plan.
+  turns/plan      responses per plan.
+  ctx_k/turn      input tokens (fresh + read + written) per response, in
+                  thousands.
   plan1%          share of sessions whose first presented plan (ExitPlanMode)
                   was approved, not revised or declined; Claude only. Sessions
                   that present no plan are not counted. Planner and prompt move
                   it together, so compare weeks and models, not absolutes.
-  turns/plan      responses per plan.
-  ctx_k/turn      input tokens (fresh + read + written) per response, in
-                  thousands.
 
 First plan approved, by planning model: plan1%'s approved/presented counts for
 the model that wrote each session's first plan, in the week it was presented.

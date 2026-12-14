@@ -25,7 +25,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from help_output import assert_help_reflows, assert_usage_fits_in_color, help_text
-from usagelib import antigravity, claude, ledger, pricing, protobuf, render, warn
+from usagelib import antigravity, claude, ledger, pager, pricing, protobuf, render, warn
 
 REPORT = Path(__file__).resolve().parent.parent / "usage-report.py"
 SETTINGS = REPORT.parent.parent / "dot-claude" / "settings.json"
@@ -1227,13 +1227,18 @@ class OutputFixTests(unittest.TestCase):
             self.assertTrue(self.bold(NO_COLOR=""))
             self.assertFalse(self.bold(NO_COLOR="1"))
 
-    def test_bold_needs_a_pager_that_passes_it_through(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("NO_COLOR", None)
-            self.assertTrue(self.bold(PAGER="less -R"))
-            self.assertTrue(self.bold(PAGER="/usr/bin/less"))
-            self.assertFalse(self.bold(PAGER="cat"))
-            self.assertFalse(self.bold(PAGER="more"))
+    def test_a_pager_other_than_less_gets_no_bold_codes(self):
+        text = f"{pager.BOLD}Claude{pager.RESET}\nrow"
+        fed = []
+        with (
+            mock.patch.object(pager, "should_page", return_value=True),
+            mock.patch.object(pager, "_start", return_value=object()),
+            mock.patch.object(pager, "_feed", side_effect=lambda proc, body: fed.append(body)),
+        ):
+            for raw in ("cat", "/usr/bin/less -R"):
+                with mock.patch.dict(os.environ, {"PAGER": raw}):
+                    pager.show(text)
+        self.assertEqual(fed, ["Claude\nrow", text])
 
 
 class FirstPlanTests(unittest.TestCase):

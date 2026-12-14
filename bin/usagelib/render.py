@@ -189,13 +189,12 @@ def use_bold():
         sys.stdout.isatty()
         and not os.environ.get("NO_COLOR")
         and os.environ.get("TERM") != "dumb"
-        and pager.passes_bold()
     )
 
 
 def heading(text, width):
     lines = wrap_text(text, width)
-    return "\n".join(f"\033[1m{line}\033[0m" if use_bold() else line for line in lines)
+    return "\n".join(f"{pager.BOLD}{line}{pager.RESET}" if use_bold() else line for line in lines)
 
 
 def render_legend():
@@ -296,10 +295,10 @@ def render_changes(source, rows, width):
         ("This week vs normal", _change_table(outcome, weeks, width, first_width)),
         ("Where the usd went, % of usd", _change_table(COST_ROWS, weeks, width, first_width, source.levers)),
     ]
-    if plan_cells:
-        tables.insert(1, (PLAN_TABLE_TITLE, render_table([CHANGE_HEADERS, *plan_cells], {1, 2, 3}, width, first_width=first_width)))
     if model_rows:
         tables.append(("Model share, % of usd", _change_table(model_rows, weeks, width, first_width)))
+    if plan_cells:
+        tables.append((PLAN_TABLE_TITLE, render_table([CHANGE_HEADERS, *plan_cells], {1, 2, 3}, width, first_width=first_width)))
     return tables
 
 
