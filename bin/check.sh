@@ -465,6 +465,46 @@ _check_antigravity_mcp() {
   fi
 }
 
+_cfh_warned() {
+  grep -q 'funes is not added to Claude Code' "$1/install.err"
+}
+
+_cfh_fail() {
+  echo "funes hint check failed: $1" >&2
+  exit 1
+}
+
+_check_funes_hint() {
+  _cfh_dir="$1"
+  _cfh_settings="$_cfh_dir/.claude/settings.json"
+  _run_install "$_cfh_dir" "funes hint, no funes"
+  if _cfh_warned "$_cfh_dir"; then
+    _cfh_fail "warned without a funes binary"
+  fi
+
+  mkdir -p "$_cfh_dir/.local/bin"
+  printf '#!/bin/sh\n' >"$_cfh_dir/.local/bin/funes"
+  chmod +x "$_cfh_dir/.local/bin/funes"
+  rm -f "$_cfh_settings"
+  _run_install "$_cfh_dir" "funes hint, no settings.json"
+  if ! _cfh_warned "$_cfh_dir"; then
+    _cfh_fail "no warning with funes installed and no settings.json"
+  fi
+  _run_install "$_cfh_dir" "funes hint, plugin not enabled"
+  if ! _cfh_warned "$_cfh_dir"; then
+    _cfh_fail "no warning with funes installed and the plugin not enabled"
+  fi
+
+  printf '{"enabledPlugins":{"funes@huggingface":true}}\n' >"$_cfh_settings"
+  _run_install "$_cfh_dir" "funes hint, plugin enabled"
+  if _cfh_warned "$_cfh_dir"; then
+    _cfh_fail "warned with the plugin enabled"
+  fi
+  if ! jq -e '.enabledPlugins["funes@huggingface"] == true' "$_cfh_settings" >/dev/null; then
+    _cfh_fail "the settings merge dropped enabledPlugins"
+  fi
+}
+
 _check_antigravity_hooks() {
   _cah_dir="$1"
   _cah_file="$_cah_dir/.gemini/config/hooks.json"
@@ -2277,7 +2317,7 @@ _check_install_hermetic() {
   # Every suite reads the config table under its own HOME, never the user's.
   unset XDG_CONFIG_HOME AGENT_PLANS_REMOTE AGENT_SETTINGS_CONFIG_REMOTE
 
-  for _cih_suite in table-rows config-get basics prune settings preflight mcp hooks antigravity-stop sync-plans sync-settings links plan quota pin-model funes plans-sync guard audit; do
+  for _cih_suite in table-rows config-get basics prune settings preflight mcp funes-hint hooks antigravity-stop sync-plans sync-settings links plan quota pin-model funes plans-sync guard audit; do
     mkdir -p "$_cih_root/$_cih_suite"
   done
 
@@ -2289,6 +2329,7 @@ _check_install_hermetic() {
   _check_settings_mode "$_cih_root/settings"
   _check_preflight "$_cih_root/preflight"
   _check_antigravity_mcp "$_cih_root/mcp"
+  _check_funes_hint "$_cih_root/funes-hint"
   _check_antigravity_hooks "$_cih_root/hooks"
   _check_antigravity_stop_hook "$_cih_root/antigravity-stop"
   _check_sync_plans "$_cih_root/sync-plans"

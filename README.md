@@ -88,8 +88,9 @@ weights that decides how much of its capability is realized.
 ### Environment
 - `install.sh` — idempotent. Before writing anything it exits 1 if `git`, `jq`, `python3` or `ssh`
   is missing (on Linux also `bwrap` or `socat`), and warns about a missing `pentimento`, `funes`,
-  `uv` or `npx`, a missing global git identity, and a `claude` version that differs from the
-  `package.json` pin. Builds `build/` from the `harnesses` table (overlay to output),
+  `uv` or `npx`, a missing global git identity, a `claude` version that differs from the
+  `package.json` pin, and a `funes` not yet added to Claude Code. Builds `build/` from the
+  `harnesses` table (overlay to output),
   symlinks every destination listed in `links` (rules files, `dot-claude/{agents,hooks,commands}`,
   and `skills/`), removes its own link for a row that has left `links` since the last run
   (it keeps a copy of the table in `~/.claude/.agent-settings-links`), merges
