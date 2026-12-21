@@ -56,18 +56,41 @@ different one.
 ## How do I set up a new machine?
 
 Do steps 1 to 5 of the README "Install" checklist first; they cover the prerequisites, the
-Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then:
+optional Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then, copying each command from
+this file in the new machine's clone:
 
-1. Install funes: `curl -fsSL https://huggingface.co/buckets/huggingface/funes/resolve/install.sh | sh`.
-2. Install TruffleHog: `curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b ~/.local/bin`.
-3. Log in to the Hub: `uvx --from huggingface_hub hf auth login`.
-4. Run `funes add claude`. It asks whether to push your memory to a Hub dataset and which
-   memory to use, binds the host, and installs the plugin and the MCP server. Restart
-   Claude Code.
-5. The first push to a remote sharing no chunks is refused off a terminal, so run one
-   `funes push <owner/name>` from a terminal.
-6. Verify: `funes recall --memory <owner/name> "<topic from another machine>"` returns that
-   machine's sessions.
+1. Install funes:
+   ```sh
+   curl -fsSL https://huggingface.co/buckets/huggingface/funes/resolve/install.sh | sh
+   ```
+2. Install TruffleHog:
+   ```sh
+   curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b ~/.local/bin
+   ```
+3. Log in to the Hub:
+   ```sh
+   uvx --from huggingface_hub hf auth login
+   ```
+4. Add funes to Claude Code. This binds the host to the memory and has `claude` install the
+   plugin and the MCP server. The VS Code extension bundles a `claude`; the first form lends
+   it to funes, the second is for a Claude CLI already on `$PATH`:
+   ```sh
+   PATH="$(ls -d ~/.vscode/extensions/anthropic.claude-code-*/resources/native-binary | tail -n 1):$PATH" funes add claude <owner/name>
+   ```
+   ```sh
+   funes add claude <owner/name>
+   ```
+   With no `claude` to run, funes copies the plugin files, prints the `claude` commands it
+   skipped, and registers nothing. Restart Claude Code.
+5. The first push to a remote sharing no chunks is refused off a terminal, so run one from a
+   terminal:
+   ```sh
+   funes push <owner/name>
+   ```
+6. Verify that this returns another machine's sessions:
+   ```sh
+   funes recall --memory <owner/name> "<topic from another machine>"
+   ```
 
 ## What if something breaks?
 
@@ -77,6 +100,7 @@ Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then:
 | MCP says "unreachable - showing your local memory" | Offline, or no Hub token | Reconnect, or `hf auth login` |
 | A recent session is missing from recall | The plugin publishes at `SessionStart` and `SessionEnd` | Wait, or push by hand |
 | Every `funes index` aborts with "the claude integration does not match this version of funes" | `funes update` replaced the binary and the integration (plugin, hooks) was not refreshed | `funes add claude` |
+| `install.sh` warns "funes is not added to Claude Code", or no funes tools appear in a session | `funes add claude` ran with no `claude` on `$PATH` | Step 4 of the new-machine setup |
 | Agent-run `--memory` returns local results | The sandbox hides the token | Use the MCP tools |
 
 ## Should I keep it?
