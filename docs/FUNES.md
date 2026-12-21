@@ -56,18 +56,40 @@ different one.
 ## How do I set up a new machine?
 
 Do steps 1 to 5 of the README "Install" checklist first; they cover the prerequisites, the
-Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then:
+optional Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then, copying each command from
+this file in the new machine's clone:
 
-1. Install funes: `curl -fsSL https://huggingface.co/buckets/huggingface/funes/resolve/install.sh | sh`.
-2. Install TruffleHog: `curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b ~/.local/bin`.
-3. Log in to the Hub: `uvx --from huggingface_hub hf auth login`.
-4. Run `funes add claude`. It asks whether to push your memory to a Hub dataset and which
-   memory to use, binds the host, and installs the plugin and the MCP server. Restart
-   Claude Code.
-5. The first push to a remote sharing no chunks is refused off a terminal, so run one
-   `funes push <owner/name>` from a terminal.
-6. Verify: `funes recall --memory <owner/name> "<topic from another machine>"` returns that
-   machine's sessions.
+1. Install funes:
+   ```sh
+   curl -fsSL https://huggingface.co/buckets/huggingface/funes/resolve/install.sh | sh
+   ```
+2. Install TruffleHog:
+   ```sh
+   curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b ~/.local/bin
+   ```
+3. Log in to the Hub:
+   ```sh
+   uvx --from huggingface_hub hf auth login
+   ```
+4. Add funes to Claude Code. This binds the host to the memory and has `claude` install the
+   plugin and the MCP server, so `funes add claude` and `funes remove claude` each need a
+   `claude` on `$PATH`. Without the CLI, lend them the one the newest VS Code extension
+   bundles (adjust the path if VS Code keeps its extensions elsewhere):
+   ```sh
+   CLAUDE_DIR=$(ls -dt ~/.vscode/extensions/anthropic.claude-code-*/resources/native-binary | head -n 1)
+   PATH="${CLAUDE_DIR:?no bundled claude found}:$PATH" funes add claude <owner/name>
+   ```
+   With no `claude` to run, funes copies the plugin files, prints the `claude` commands it
+   skipped, and registers nothing. Restart Claude Code.
+5. The first push to a remote sharing no chunks is refused off a terminal, so run one from a
+   terminal:
+   ```sh
+   funes push <owner/name>
+   ```
+6. Verify that this returns another machine's sessions:
+   ```sh
+   funes recall --memory <owner/name> "<topic from another machine>"
+   ```
 
 ## What if something breaks?
 
@@ -76,7 +98,8 @@ Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then:
 | Push exits 2 or prints "held back N row(s) containing secrets" | A chunk contains a credential | `funes scrub` (local memory only), then push again; rotate any credential it names |
 | MCP says "unreachable - showing your local memory" | Offline, or no Hub token | Reconnect, or `hf auth login` |
 | A recent session is missing from recall | The plugin publishes at `SessionStart` and `SessionEnd` | Wait, or push by hand |
-| Every `funes index` aborts with "the claude integration does not match this version of funes" | `funes update` replaced the binary and the integration (plugin, hooks) was not refreshed | `funes add claude` |
+| Every `funes index` aborts with "the claude integration does not match this version of funes" | `funes update` replaced the binary and the integration (plugin, hooks) was not refreshed | `funes add claude`, run as in step 4 of the new-machine setup |
+| `install.sh` warns "funes is not added to Claude Code", or no funes tools appear in a session | `funes add claude` ran with no `claude` on `$PATH` | Step 4 of the new-machine setup |
 | Agent-run `--memory` returns local results | The sandbox hides the token | Use the MCP tools |
 
 ## Should I keep it?
@@ -84,8 +107,9 @@ Claude CLI, `uv`, `pentimento`, and `./install.sh`. Then:
 Each `/usage-audit` counts real `mcp__funes__*` calls in its window. If the model almost
 never calls them across a month of sessions, remove the MCP server and the push:
 
-1. `funes remove claude`. Per `funes remove --help` it unregisters the read tools and removes
-   the automation; your local memory, transcripts and remote memories are left untouched.
+1. `funes remove claude`, run as in step 4 of the new-machine setup. Per `funes remove --help`
+   it unregisters the read tools and removes the automation; your local memory, transcripts
+   and remote memories are left untouched.
 2. Delete the `_install_funes_antigravity_mcp` call in `install.sh`, and the `funes` entry in
    `~/.gemini/config/mcp_config.json`.
 3. Delete the Hub dataset.

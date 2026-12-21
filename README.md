@@ -202,7 +202,8 @@ On a new machine, in order:
    equivalent), plus the AppArmor step on Ubuntu 24.04+ (`code.claude.com/docs/en/sandboxing`).
 2. For SSH remotes, set up access that works without a prompt. The config and plans clones are
    skipped otherwise.
-3. Install the Claude CLI: `curl -fsSL https://claude.ai/install.sh | bash`. A native install
+3. Optional: install the Claude CLI with `curl -fsSL https://claude.ai/install.sh | bash`. Nothing
+   here needs it: the VS Code extension bundles its own `claude`. A native install
    updates itself in the background; `claude update` updates by hand, and `claude doctor`
    shows an `Auto-updates` line.
 4. Install `uv`, then `pentimento`: `uv tool install pentimento`.
