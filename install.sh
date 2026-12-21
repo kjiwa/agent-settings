@@ -35,6 +35,13 @@ _install_warn_claude_version() {
   fi
 }
 
+_install_warn_funes_integration() {
+  [ -x "$FUNES_BIN" ] || return 0
+  if ! jq -e '.enabledPlugins["funes@huggingface"] == true' "$HOME/.claude/settings.json" >/dev/null 2>&1; then
+    echo 'warning: funes is not added to Claude Code; see docs/FUNES.md "How do I set up a new machine?"' >&2
+  fi
+}
+
 _install_warn_optional() {
   _iwo_missing=$(_install_missing_tools uv npx)
   [ -x "$PENTIMENTO_BIN" ] || _iwo_missing="$_iwo_missing $PENTIMENTO_BIN"
@@ -46,6 +53,7 @@ _install_warn_optional() {
     echo "warning: no global git identity; set user.name and user.email" >&2
   fi
   _install_warn_claude_version
+  _install_warn_funes_integration
 }
 
 _install_preflight() {
