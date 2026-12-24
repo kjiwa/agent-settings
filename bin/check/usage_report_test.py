@@ -397,6 +397,7 @@ class UsageReportTests(unittest.TestCase):
 
     def test_antigravity_model_prices(self):
         cases = {
+            "gemini-4-carbon": (4.00, 20.00, 0.20),
             "gemini-4-neon": (3.00, 15.00, 0.15),
             "gemini-4-hydrogen": (1.50, 7.50, 0.075),
             "gemini-3.8-flash": (0.75, 3.75, 0.075),
