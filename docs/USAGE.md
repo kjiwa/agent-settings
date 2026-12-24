@@ -12,7 +12,7 @@ task phase.
 | Task profile | Model | Mode | Effort | Rationale |
 |---|---|---|---|---|
 | Unknown root cause, cross-system tradeoff, new architecture | Opus | Plan | `high` or `xhigh` | Unlocks deep frontier reasoning to explore invariants and edge cases. |
-| Hard, ambiguous work orchestrated end to end | Fable (`claude --model fable`, per session) | Any | `high` | Twice Opus 5.5 for input, output, and cache writes (reads match) and may bill to usage credits. `executor`, `Explore`, and `reviewer` stay on Sonnet via frontmatter; agents without a `model:` pin run on Fable. |
+| Hard, ambiguous work orchestrated end to end | Fable (`claude --model fable`, per session) | Any | `high` | Twice Opus 5.6 for input, output, and cache writes (reads match) and may bill to usage credits. `executor`, `Explore`, and `reviewer` stay on Sonnet via frontmatter; agents without a `model:` pin run on Fable. |
 | Known pattern applied to a new instance, standard refactoring | Opus or Sonnet | Plan | `medium` | Architecture is established; validates consistency without burning quota. |
 | Executing an approved, concrete plan file | Sonnet (`executor`) | Act | `medium` or `low` | Plan is already vetted. Deterministic execution requires precision, not exploration. |
 | Named, mechanical, single-file bug fix or edit | Sonnet | Act | `low` | Bypasses planning overhead; implements directly. |
@@ -26,13 +26,14 @@ per session. A pick also saves `model` to `~/.claude/settings.json`, which the V
 chip reads; `dot-claude/hooks/pin-model.sh` puts the repository's value back on
 `PostModelSwitch` and `ConfigChange`, and the session that picked keeps its model.
 The settings persist per-model defaults via `modelSettings`. Under `opusplan`,
-`claude-sonnet-5-5` sets effort for a session that starts in plan mode, Opus included, and
-the VS Code effort picker saves there too; `claude-opus-5-5` only applies when a session
-switches into plan mode partway through.
-The `claude-sonnet-5-5` `maxEffortLevel: medium` cap clamps each request by the model that
+`claude-sonnet-5-6` sets effort for a session that starts in plan mode, Opus included
+(observed with Claude Code 2.1.357), and the VS Code effort picker saves there too.
+`claude-opus-5-6` applies when a session switches into plan mode partway through (observed on
+the 5.5 models).
+The `claude-sonnet-5-6` `maxEffortLevel: medium` cap clamps each request by the model that
 runs, so Sonnet turns stay at `medium` while Opus plan turns keep `high`. In plan mode,
 subagents run on their own `model:` (observed with Claude Code 2.1.335: `Explore` ran on
-`claude-sonnet-5-5`).
+`claude-sonnet-5-5`). The 5.5 keys hold the same levels for a session that picks those models.
 The `claude-fable-5-2` key pins `high`, since Fable 5.2 defaults to `medium` and ignores the
 top-level `effortLevel` in user settings. Fable 5.2 requires Claude Code
 2.1.321; the key does not cover other Fable versions.
