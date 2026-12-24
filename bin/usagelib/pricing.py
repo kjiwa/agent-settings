@@ -8,15 +8,24 @@ PREMIUM_PREFIXES = ("claude-opus-", "claude-fable-")
 
 
 def _gemini_prices(input_price, output_price, read_price):
-    """Gemini lists no cache-write price, so written tokens bill as input."""
+    """Written tokens bill at the input price passed in."""
     return {
         "input": input_price, "output": output_price, "read": read_price, "write_5m": input_price, "write_1h": input_price
     }
 
 
+def _gemini_4_prices(input_price, output_price, read_price):
+    """From 2027-01-12 cacheable input is written by default at 1.25x input. Antigravity
+    records no writes, so all input bills at that rate, which is an upper bound."""
+    return dict(
+        _gemini_prices(input_price, output_price, read_price),
+        later=dict(_gemini_prices(1.25 * input_price, output_price, read_price), since=datetime(2027, 1, 12, tzinfo=UTC)),
+    )
+
+
 # USD per million tokens, per exact model id, from
 # platform.claude.com/docs/en/about-claude/pricing and, for Gemini,
-# aistudio.google.com/docs/pricing (confirmed 2026-12-23).
+# aistudio.google.com/docs/pricing and /docs/caching (confirmed 2026-12-23).
 # `long_prompt` replaces the prices of a request whose prompt is over `over` tokens.
 # `later` replaces the prices of a request made at or after `since`.
 PRICES = {
@@ -40,8 +49,8 @@ PRICES = {
         "write_1h": 0.20,
         "long_prompt": {"over": 100_000, "input": 0.50, "output": 2.50, "read": 0.05, "write_5m": 0.625, "write_1h": 1.00},
     },
-    "gemini-4-neon": _gemini_prices(3.00, 15.00, 0.15),
-    "gemini-4-hydrogen": _gemini_prices(1.50, 7.50, 0.075),
+    "gemini-4-neon": _gemini_4_prices(3.00, 15.00, 0.15),
+    "gemini-4-hydrogen": _gemini_4_prices(1.50, 7.50, 0.075),
     "gemini-3.8-flash": dict(
         _gemini_prices(0.75, 3.75, 0.075),
         later=dict(_gemini_prices(1.50, 7.50, 0.15), since=datetime(2027, 1, 1, tzinfo=UTC)),
