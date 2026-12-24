@@ -428,6 +428,25 @@ class UsageReportTests(unittest.TestCase):
                 self.assertAlmostEqual(rows[0]["usd"], want)
                 self.assertAlmostEqual(ledger.aggregate_week_sessions([turn], when)["s"]["usd"], want)
 
+    def test_gemini_4_cache_writes_cost_more_from_2027_01_12(self):
+        change = datetime(2027, 1, 12, tzinfo=UTC)
+        models = [m for m in pricing.PRICES if m.startswith("gemini-4-")]
+        self.assertTrue(models)
+        for model in models:
+            base = pricing.PRICES[model]
+            cases = {
+                "input": ("input_tokens", base["input"], 1.25 * base["input"]),
+                "5m write": ("w5m", base["input"], 1.25 * base["input"]),
+                "1h write": ("w1h", base["input"], 1.25 * base["input"]),
+                "read": ("read", base["read"], base["read"]),
+                "output": ("output", base["output"], base["output"]),
+            }
+            for name, (kind, before, after) in cases.items():
+                with self.subTest(model=model, name=name):
+                    u = make_usage(**{kind: 1_000_000})
+                    self.assertAlmostEqual(pricing.turn_cost(model, u, change - timedelta(seconds=1)), before)
+                    self.assertAlmostEqual(pricing.turn_cost(model, u, change), after)
+
     def test_next_monday(self):
         cases = {
             "midweek": (datetime(2026, 11, 26, 9, tzinfo=UTC), datetime(2026, 11, 30, tzinfo=UTC)),
