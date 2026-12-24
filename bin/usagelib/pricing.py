@@ -49,6 +49,7 @@ PRICES = {
         "write_1h": 0.20,
         "long_prompt": {"over": 100_000, "input": 0.50, "output": 2.50, "read": 0.05, "write_5m": 0.625, "write_1h": 1.00},
     },
+    "gemini-4-carbon": _gemini_4_prices(4.00, 20.00, 0.20),
     "gemini-4-neon": _gemini_4_prices(3.00, 15.00, 0.15),
     "gemini-4-hydrogen": _gemini_4_prices(1.50, 7.50, 0.075),
     "gemini-3.8-flash": dict(
