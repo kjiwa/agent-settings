@@ -16,7 +16,7 @@ def _gemini_prices(input_price, output_price, read_price):
 
 # USD per million tokens, per exact model id, from
 # platform.claude.com/docs/en/about-claude/pricing and, for Gemini,
-# aistudio.google.com/docs/pricing (confirmed 2026-11-29).
+# aistudio.google.com/docs/pricing (confirmed 2026-12-23).
 # `long_prompt` replaces the prices of a request whose prompt is over `over` tokens.
 # `later` replaces the prices of a request made at or after `since`.
 PRICES = {
@@ -29,6 +29,8 @@ PRICES = {
     "claude-sonnet-5-5": {"input": 2.00, "output": 10.00, "read": 0.10, "write_5m": 2.50, "write_1h": 4.00},
     "claude-opus-5": {"input": 5.00, "output": 25.00, "read": 0.50, "write_5m": 6.25, "write_1h": 10.00},
     "claude-opus-5-5": {"input": 4.00, "output": 20.00, "read": 0.20, "write_5m": 5.00, "write_1h": 8.00},
+    "claude-sonnet-5-6": {"input": 2.00, "output": 10.00, "read": 0.10, "write_5m": 2.50, "write_1h": 4.00},
+    "claude-opus-5-6": {"input": 4.00, "output": 20.00, "read": 0.20, "write_5m": 5.00, "write_1h": 8.00},
     "claude-haiku-4-5-20251001": {"input": 1.00, "output": 5.00, "read": 0.10, "write_5m": 1.25, "write_1h": 2.00},
     "claude-haiku-5-5": {
         "input": 0.10,

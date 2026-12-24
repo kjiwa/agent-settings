@@ -29,6 +29,7 @@ from usagelib import antigravity, claude, ledger, pager, pricing, protobuf, rend
 
 REPORT = Path(__file__).resolve().parent.parent / "usage-report.py"
 SETTINGS = REPORT.parent.parent / "dot-claude" / "settings.json"
+AUDITED = REPORT.parent.parent / "audited-models"
 
 
 def make_usage(input_tokens=0, w5m=0, w1h=0, read=0, output=0):
@@ -227,6 +228,10 @@ def week_turn(week, model):
 
 
 class UsageReportTests(unittest.TestCase):
+    def test_every_audited_model_is_configured(self):
+        configured = json.loads(SETTINGS.read_text())["modelSettings"]
+        self.assertEqual(sorted(set(AUDITED.read_text().split()) - set(configured)), [])
+
     def test_every_configured_model_is_priced(self):
         configured = json.loads(SETTINGS.read_text())["modelSettings"]
         self.assertEqual(sorted(set(configured) - set(pricing.PRICES)), [])
