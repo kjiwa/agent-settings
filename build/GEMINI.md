@@ -79,7 +79,7 @@
   function. Globals `ALL_CAPS` (readonly), locals `_func_varname` (`posix-shell` skill).
 - No Unicode or icons in terminal and CLI output.
 
-## Comments and docs
+## Comments and internal docs
 Default to fewer. A comment survives only if it answers *why this line is the way it
 is* in a way the next reader cannot get from code, official docs, or a quick experiment.
 - Cut on sight: code restatements, history/migration narratives, explanations of why
@@ -93,6 +93,18 @@ is* in a way the next reader cannot get from code, official docs, or a quick exp
 - Chat replies: in a reply under roughly 200 words, write plain sentences — no headers,
   bold, or bullet lists. Do not restate the question or close with a recap of what was
   done. During a long run of tool calls, a one-line note on what you are doing is welcome.
+
+## Prose for outside readers
+An essay, blog post, or other piece for readers without the project's background follows
+these rules. Repository docs, README included, stay under the section above; of that
+section only "Write timelessly" carries over here.
+- Name the subject at the start of every section and paragraph, and repeat a noun before
+  risking a pronoun.
+- Define a coined label where it first appears, or use plain words.
+- State an opinion once, marked as opinion, with no trailing hedge.
+- Cut any sentence a newcomer gains nothing from.
+- Before publishing, have a fresh subagent with no background read the rendered text and
+  report where it had to guess; the writer cannot read it cold.
 
 ## Correctness
 - Never state an API, flag, resource attribute, command, or what a check or CI job covers
