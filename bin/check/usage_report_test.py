@@ -912,7 +912,7 @@ class UsageReportTests(unittest.TestCase):
             run = make_report_runner(Path(tmp), home)
             for args in (("--harness", "antigravity"), ()):
                 with self.subTest(args=args):
-                    result = run(*args)
+                    result = run(*args, "--weeks", "0")
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout.splitlines()[0], "Antigravity")
                     self.assertNotIn("Claude\n", result.stdout)
