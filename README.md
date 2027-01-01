@@ -47,7 +47,8 @@ weights that decides how much of its capability is realized.
 
 ### Instructions
 - `core/working-agreement.md` — model- and harness-agnostic rules: code quality,
-  comments, judgment, verification, credentials, subagent discipline.
+  comments, prose for outside readers, judgment, verification, credentials, subagent
+  discipline.
 - `overlays/{claude-code,antigravity}.md` — per-harness deltas: what that
   specific model or harness doesn't already do natively and needs told. Thin by
   design — an empty-looking overlay means the harness needs nothing beyond core, not
