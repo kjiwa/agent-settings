@@ -60,9 +60,11 @@ Static checks do not count. Render it.
    harness in the scratchpad. Use a fixture payload with long names, large numbers, and long
    error text.
 2. Run `node <this skill's directory>/scripts/verify.mjs <url>`. It renders widths 320, 393,
-   768, and 1280 in light and dark, and fails on:
+   768, and 1280 in light and dark, the first three as a touch device and 1280 with a mouse,
+   and fails on:
    - an element wider than its box that neither scrolls nor truncates with an ellipsis,
-   - an interactive element under 44px,
+   - a page laid out wider than the viewport, as when the viewport meta tag is missing,
+   - an interactive element under 44px on touch,
    - a WCAG A or AA violation that axe detects.
 3. `--init <file.js>` runs a script before the page loads, for a theme or config toggle kept
    in storage. Run once per toggle state. `--wait-for <selector>` holds the checks until a
@@ -73,7 +75,8 @@ Static checks do not count. Render it.
 6. axe cannot measure a border or a rule. `scripts/contrast.mjs <hex> <hex>` prints the ratio
    of two hex colors.
 7. A page behind a login or a seeded state needs its own harness. Import the assertions from
-   `scripts/checks.mjs`; do not rewrite them.
+   `scripts/checks.mjs`; do not rewrite them. Run `smallTargets` in a context with `hasTouch`
+   and `isMobile`.
 8. For CLI output, repeat at `COLUMNS=40`, `80`, and `140`.
 9. A layout defect is a class: write the width or overflow assertion, watch it fail,
    then fix every instance.
