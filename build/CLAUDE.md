@@ -103,8 +103,9 @@ section only "Write timelessly" carries over here.
 - Define a coined label where it first appears, or use plain words.
 - State an opinion once, marked as opinion, with no trailing hedge.
 - Cut any sentence a newcomer gains nothing from.
-- Before publishing, have a fresh subagent with no background read the rendered text and
-  report where it had to guess; the writer cannot read it cold.
+- Before publishing, have a fresh subagent with no background read the rendered text once,
+  retell it, and mark each paragraph read, skimmed, or lost; fix what was lost or skimmed,
+  cut before adding, and stop when a read loses nothing.
 
 ## Correctness
 - Never state an API, flag, resource attribute, command, or what a check or CI job covers
