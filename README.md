@@ -57,8 +57,9 @@ weights that decides how much of its capability is realized.
   by `install.sh` through `bin/build-rules.sh`.
 - `skills/` — `terraform`, `posix-shell`, `prior-plans`, `web-ui`: on-demand domain depth across harnesses.
   `prior-plans` comes from [`pentimento`](https://github.com/kjiwa/pentimento)'s `integrations/claude`.
-  `web-ui` carries `scripts/verify.mjs` (renders a page at four widths in light and dark, runs the
-  overflow, tap-target, and axe checks in `checks.mjs`) and `scripts/contrast.mjs` (WCAG ratio of two colors).
+  `web-ui` carries `scripts/verify.mjs` (renders a page at four widths in light and dark, the narrow
+  three with touch emulation, and runs the overflow, viewport, tap-target, and axe checks in
+  `checks.mjs`) and `scripts/contrast.mjs` (WCAG ratio of two colors).
   `dd-checklist`, `dd-meeting-prep`, `ic-memo`, `tech-due-diligence`, and `frontend-design`
   are vendored third-party skills (pinned commit and licence in each directory), manual-only
   via `/name` in Claude Code (`disable-model-invocation`; other harnesses may ignore it);
@@ -135,7 +136,7 @@ weights that decides how much of its capability is realized.
 ### Feedback
 - `bin/check.sh` — runs every repository validation and harness test; its header lists prerequisites.
   `bin/check/` holds the Python validators and unit tests it calls, and `bin/check/fixtures/web-ui/`
-  the clean and defective pages that test `verify.mjs`.
+  the clean, defective, and no-viewport pages that test `verify.mjs`.
 - `bin/harness/` — runs the real Claude Code binary against a local mock API
   and asserts on the request body that the working agreement, skills, agents, commands,
   and hook output actually loaded. Antigravity has no headless entry point and is checked

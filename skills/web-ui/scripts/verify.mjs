@@ -10,11 +10,13 @@ const PACKAGES = ['playwright', '@axe-core/playwright'];
 const VIEWPORT_HEIGHT = 900;
 const THEMES = ['light', 'dark'];
 const WIDTHS = [320, 393, 768, 1280];
+const TOUCH_MAX_WIDTH = 768;
 const USAGE = `usage: verify.mjs <url|file> [options]
 
 Render a page at each width and theme.
-Check overflow, tap targets, and axe
-WCAG A and AA.
+Check overflow, viewport, and axe WCAG
+A and AA. Widths up to ${TOUCH_MAX_WIDTH} render as a
+touch device and check tap targets.
 
 options:
   --widths ${WIDTHS.join(',')}
@@ -153,19 +155,23 @@ async function openUrl(page, options) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-async function runChecks(page) {
-  const { overflowingElements, smallTargets, axeViolations } = await import('./checks.mjs');
+async function runChecks(page, touch) {
+  const { overflowingElements, oversizedLayout, smallTargets, axeViolations } = await import('./checks.mjs');
+  const targetChecks = touch ? [smallTargets] : [];
   const failures = [];
-  for (const check of [overflowingElements, smallTargets, axeViolations]) {
+  for (const check of [overflowingElements, oversizedLayout, ...targetChecks, axeViolations]) {
     failures.push(...(await check(page)));
   }
   return failures;
 }
 
 async function renderOne(browser, options, theme, width) {
+  const touch = width <= TOUCH_MAX_WIDTH;
   const context = await browser.newContext({
     viewport: { width, height: VIEWPORT_HEIGHT },
     colorScheme: theme,
+    hasTouch: touch,
+    isMobile: touch,
   });
   try {
     const page = await context.newPage();
@@ -174,7 +180,7 @@ async function renderOne(browser, options, theme, width) {
     } catch (error) {
       throw new CliError(3, `verify.mjs: cannot load ${options.url}: ${error.message.split('\n')[0]}`);
     }
-    const failures = await runChecks(page);
+    const failures = await runChecks(page, touch);
     await page.screenshot({ path: join(options.out, `${theme}-${width}.png`), fullPage: true });
     return failures.map((failure) => ({ ...failure, theme, width }));
   } finally {

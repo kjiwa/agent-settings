@@ -2576,6 +2576,13 @@ _check_web_ui_verify() {
   _check_web_ui_expect "$_cwv_out" 'axe: label.*#q'
   _check_web_ui_expect "$_cwv_out" ' 320 overflow:'
   _check_web_ui_reject "$_cwv_out" ' 1280 overflow:'
+  _check_web_ui_expect "$_cwv_out" ' 320 target: button\.icon'
+  _check_web_ui_expect "$_cwv_out" ' 768 target: button\.icon'
+  _check_web_ui_reject "$_cwv_out" ' 1280 target:'
+
+  _check_web_ui_run 1 "$_cwv_out" node "$_cwv_verify" "$_cwv_fixtures/no-viewport.html" \
+    --widths 320 --themes light --out "$_cwv_dir/no-viewport"
+  _check_web_ui_expect "$_cwv_out" ' 320 viewport:'
 
   _check_web_ui_run 0 "$_cwv_out" node "$REPO_DIR/skills/web-ui/scripts/contrast.mjs" '#000' '#fff'
   _check_web_ui_expect "$_cwv_out" '^21\.00$'

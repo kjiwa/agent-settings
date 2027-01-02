@@ -80,6 +80,13 @@ export async function overflowingElements(page) {
   }));
 }
 
+export async function oversizedLayout(page) {
+  const viewport = page.viewportSize().width;
+  const layout = await page.evaluate(() => document.documentElement.clientWidth);
+  if (layout <= viewport) return [];
+  return [{ check: 'viewport', message: `page lays out at ${layout}px in a ${viewport}px viewport` }];
+}
+
 export async function smallTargets(page) {
   const found = await findInPage(page, findSmallTargets, { selector: TARGET_SELECTOR, minimum: MIN_TARGET });
   return found.map(({ width, height, ...element }) => ({
